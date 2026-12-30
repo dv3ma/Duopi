@@ -111,3 +111,4 @@ CDP_PORT=9340 node /tmp/cdp.mjs shot /tmp/duopi.png
 ## Лицензия
 
 MIT
+
