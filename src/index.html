@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ru" data-theme="dark" data-accent="blue">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>duopi</title>
+    <link rel="stylesheet" href="./fonts/inter.css" />
+    <link rel="stylesheet" href="./fonts/material.css" />
+    <link rel="stylesheet" href="./styles/base.css" />
+    <link rel="stylesheet" href="./styles/app.css" />
+    <link rel="stylesheet" href="./styles/onboarding.css" />
+    <link rel="stylesheet" href="./styles/mobile.css" />
+  </head>
+  <body>
+    <!-- живой размытый фон: он же используется на экране приветствия -->
+    <div class="aurora" aria-hidden="true">
+      <span class="blob b1"></span>
+      <span class="blob b2"></span>
+      <span class="blob b3"></span>
+      <span class="blob b4"></span>
+    </div>
+
+    <!-- ────────────── первоначальная настройка ────────────── -->
+    <section id="onboarding" class="ob" hidden></section>
+
+    <!-- ────────────── основное приложение ────────────── -->
+    <div id="shell" class="shell" hidden>
+      <aside class="sidebar">
+        <div class="brand">
+          <img class="brand-icon" src="../assets/icon.png" alt="" draggable="false" />
+          <span class="brand-name">duopi</span>
+        </div>
+
+        <!-- свернуть/развернуть панель: сразу под иконкой и названием duopi -->
+        <button class="nav-item side-collapse" id="side-collapse" type="button">
+          <span class="material-symbols-outlined">left_panel_close</span>
+          <span class="side-collapse-label" data-i18n="side_collapse">Свернуть панель</span>
+        </button>
+
+        <nav class="nav" id="nav"></nav>
+
+        <!-- история прослушиваний — живёт только здесь, в боковой панели -->
+        <div class="side-block side-history-block" id="side-history-block" hidden>
+          <div class="side-title" data-i18n="history_side">История</div>
+          <div class="side-history" id="side-history"></div>
+        </div>
+
+        <div class="side-resize" id="side-resize" title="Потяните, чтобы изменить размер"></div>
+
+        <div class="side-foot">
+          <!-- профиль: имя и аватарка из Telegram (заполняется после входа) -->
+          <button class="side-profile" id="side-profile" type="button" hidden data-title="">
+            <span class="avatar" id="side-avatar"><span class="material-symbols-outlined">person</span></span>
+            <span class="who">
+              <b id="side-username"></b>
+            </span>
+          </button>
+        </div>
+      </aside>
+
+      <div class="main">
+        <header class="topbar">
+          <div class="drag"></div>
+
+          <label class="searchbox" for="q">
+            <span class="material-symbols-outlined">search</span>
+            <input id="q" type="search" autocomplete="off" spellcheck="false" />
+            <button class="clear" id="q-clear" type="button" hidden>
+              <span class="material-symbols-outlined">close</span>
+            </button>
+          </label>
+
+          <div class="top-actions">
+            <!-- на телефоне поиск — отдельная кнопка в шапке (вкладки внизу нет) -->
+            <button class="icon-btn m-only" id="btn-search" type="button" title="Поиск">
+              <span class="material-symbols-outlined">search</span>
+            </button>
+            <button class="icon-btn" id="btn-settings" type="button" title="Настройки">
+              <span class="material-symbols-outlined">settings</span>
+            </button>
+          </div>
+
+          <div class="wcontrols">
+            <button class="wc" id="wc-min" type="button" title="Свернуть">
+              <span class="material-symbols-outlined">remove</span>
+            </button>
+            <button class="wc" id="wc-max" type="button" title="Развернуть">
+              <span class="material-symbols-outlined">crop_square</span>
+            </button>
+            <button class="wc wc-close" id="wc-close" type="button" title="Закрыть">
+              <span class="material-symbols-outlined">close</span>
+            </button>
+          </div>
+        </header>
+
+        <main class="viewport" id="viewport">
+          <div class="view" id="view"></div>
+        </main>
+      </div>
+
+      <footer class="player" id="player" hidden></footer>
+    </div>
+
+    <!-- ────────────── очередь ────────────── -->
+    <aside class="queue-panel" id="queue-panel" hidden>
+      <header class="queue-head">
+        <span data-i18n="queue">Очередь</span>
+        <div class="queue-nav">
+          <button class="icon-btn" id="queue-up" type="button" title="↑">
+            <span class="material-symbols-outlined">keyboard_arrow_up</span>
+          </button>
+          <button class="icon-btn" id="queue-down" type="button" title="↓">
+            <span class="material-symbols-outlined">keyboard_arrow_down</span>
+          </button>
+        </div>
+        <button class="icon-btn" id="queue-close" type="button">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </header>
+      <div class="queue-body" id="queue-body"></div>
+    </aside>
+    <div class="scrim" id="scrim" hidden></div>
+
+    <!-- ────────────── плеер ────────────── -->
+    <audio id="audio" preload="none"></audio>
+    <div class="sc-holder" id="sc-holder" aria-hidden="true">
+      <iframe
+        id="sc-frame"
+        title="SoundCloud"
+        allow="autoplay; encrypted-media; fullscreen"
+        src="about:blank"
+      ></iframe>
+    </div>
+
+    <div class="toasts" id="toasts" aria-live="polite"></div>
+
+    <script src="./js/bridge.js"></script>
+    <script type="module" src="./js/main.js"></script>
+  </body>
+</html>

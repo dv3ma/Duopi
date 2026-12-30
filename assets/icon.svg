@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#A78BFA"/>
+      <stop offset="0.45" stop-color="#7C3AED"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+    <linearGradient id="gradSoft" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8B5CF6"/>
+      <stop offset="1" stop-color="#06B6D4"/>
+    </linearGradient>
+    <radialGradient id="bgGlow" cx="0.5" cy="0.42" r="0.72">
+      <stop offset="0" stop-color="#241a4d"/>
+      <stop offset="0.55" stop-color="#111127"/>
+      <stop offset="1" stop-color="#07070d"/>
+    </radialGradient>
+    <radialGradient id="aura" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#7C3AED" stop-opacity="0.55"/>
+      <stop offset="0.6" stop-color="#4F46E5" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#4F46E5" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="border" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.05"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.10"/>
+    </linearGradient>
+    <filter id="blur60" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="34"/>
+    </filter>
+    <filter id="blur18" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="12"/>
+    </filter>
+    <clipPath id="cardClip">
+      <rect x="0" y="0" width="512" height="512" rx="112"/>
+    </clipPath>
+  </defs>
+
+  <!-- фон -->
+  <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#bgGlow)"/>
+
+  <g clip-path="url(#cardClip)">
+    <!-- мягкое свечение позади знака -->
+    <ellipse cx="250" cy="250" rx="210" ry="200" fill="url(#aura)"/>
+    <circle cx="150" cy="150" r="90" fill="#7C3AED" opacity="0.30" filter="url(#blur60)"/>
+    <circle cx="392" cy="376" r="86" fill="#22D3EE" opacity="0.24" filter="url(#blur60)"/>
+    <circle cx="330" cy="140" r="54" fill="#6366F1" opacity="0.28" filter="url(#blur60)"/>
+  </g>
+
+  <!-- тонкая рамка -->
+  <rect x="0.75" y="0.75" width="510.5" height="510.5" rx="111.25" fill="none" stroke="url(#border)" stroke-width="1.5"/>
+
+  <!-- знак: точка + две дуги звука -->
+  <g transform="translate(16 0)">
+    <circle cx="174" cy="256" r="54" fill="url(#grad)"/>
+    <circle cx="174" cy="256" r="54" fill="none" stroke="#ffffff" stroke-opacity="0.28" stroke-width="3"/>
+    <path d="M 252 192 A 78 78 0 0 1 252 320"
+          fill="none" stroke="url(#grad)" stroke-width="44" stroke-linecap="round"/>
+    <path d="M 322 148 A 142 142 0 0 1 322 364"
+          fill="none" stroke="url(#gradSoft)" stroke-width="42" stroke-linecap="round" opacity="0.72"/>
+    <!-- блик -->
+    <path d="M 252 192 A 78 78 0 0 1 252 320"
+          fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="8" stroke-linecap="round"
+          transform="translate(-6 -6)" filter="url(#blur18)" opacity="0.5"/>
+  </g>
+</svg>

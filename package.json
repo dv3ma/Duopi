@@ -1,0 +1,227 @@
+{
+  "name": "Duopi",
+  "productName": "Duopi",
+  "version": "0.3.0-beta.3",
+  "description": "duopi — кросссплатформенный музыкальный плеер: YouTube, Spotify, SoundCloud, Deezer и Newgrounds",
+  "main": "main.js",
+  "desktopName": "duopi.desktop",
+  "author": "duopi",
+  "license": "MIT",
+  "homepage": "https://notreal.duopi.app",
+  "scripts": {
+    "start": "electron .",
+    "icons": "node scripts/make-icons.js",
+    "www": "node scripts/build-www.mjs",
+    "android": "npm run www && npx cap sync android",
+    "ipa": "bash scripts/build-ipa.sh",
+    "build": "electron-builder",
+    "build:mac": "electron-builder --mac",
+    "build:win": "electron-builder --win",
+    "build:linux": "node scripts/build-linux.cjs",
+    "build:linux:appimage": "node scripts/build-linux.cjs AppImage"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/cli": "^9.0.0",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/device": "^9.0.2",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/ios": "^9.0.0",
+    "hash-wasm": "^4.13.0",
+    "mpris-service": "^2.1.2",
+    "youtubei.js": "^18.3.0"
+  },
+  "build": {
+    "appId": "ru.duopi.app",
+    "productName": "duopi",
+    "directories": {
+      "output": "dist",
+      "buildResources": "assets"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "lib/**/*",
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "mac": {
+      "category": "public.app-category.music",
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "icon": "assets/icon.icns"
+    },
+    "dmg": {
+      "background": "assets/dmg-background.png",
+      "title": "duopi",
+      "iconSize": 128,
+      "window": {
+        "width": 680,
+        "height": 420
+      },
+      "contents": [
+        {
+          "x": 180,
+          "y": 200
+        },
+        {
+          "x": 500,
+          "y": 200,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "assets/icon.png"
+    },
+    "fileAssociations": [
+      {
+        "ext": "mp3",
+        "name": "Audio",
+        "description": "Аудиофайл duopi расширения mp3",
+        "role": "Editor",
+        "icon": "assets/icon.ico"
+      },
+      {
+        "ext": "flac",
+        "name": "Audio",
+        "description": "Аудиофайл duopi расширения flac",
+        "role": "Editor",
+        "icon": "assets/icon.ico"
+      },
+      {
+        "ext": "ogg",
+        "name": "Audio",
+        "description": "Аудиофайл duopi расширения ogg",
+        "role": "Editor",
+        "icon": "assets/icon.ico"
+      },
+      {
+        "ext": "oga",
+        "name": "Audio",
+        "description": "Аудиофайл duopi расширения oga",
+        "role": "Editor",
+        "icon": "assets/icon.ico"
+      },
+      {
+        "ext": "opus",
+        "name": "Audio",
+        "description": "Аудиофайл duopi расширения opus",
+        "role": "Editor",
+        "icon": "assets/icon.ico"
+      },
+      {
+        "ext": "wav",
+        "name": "Audio",
+        "description": "Аудиофайл duopi расширения wav",
+        "role": "Editor",
+        "icon": "assets/icon.ico"
+      },
+      {
+        "ext": "m4a",
+        "name": "Audio",
+        "description": "Аудиофайл duopi расширения m4a",
+        "role": "Editor",
+        "icon": "assets/icon.ico"
+      },
+      {
+        "ext": "aac",
+        "name": "Audio",
+        "description": "Аудиофайл duopi расширения aac",
+        "role": "Editor",
+        "icon": "assets/icon.ico"
+      },
+      {
+        "ext": "wma",
+        "name": "Audio",
+        "description": "Аудиофайл duopi расширения wma",
+        "role": "Editor",
+        "icon": "assets/icon.ico"
+      },
+      {
+        "ext": "webm",
+        "name": "Audio",
+        "description": "Аудиофайл duopi расширения webm",
+        "role": "Editor",
+        "icon": "assets/icon.ico"
+      },
+      {
+        "ext": "amr",
+        "name": "Audio",
+        "description": "Аудиофайл duopi расширения amr",
+        "role": "Editor",
+        "icon": "assets/icon.ico"
+      }
+    ],
+    "linux": {
+      "target": [
+        "AppImage",
+        "tar.gz"
+      ],
+      "category": "Audio",
+      "icon": "assets/icon.png",
+      "executableName": "duopi",
+      "syncDesktopName": true,
+      "maintainer": "duopi <duopi@duopi.app>",
+      "vendor": "duopi",
+      "synopsis": "Музыкальный плеер: YouTube, Spotify, SoundCloud, Deezer, Newgrounds"
+    },
+    "deb": {
+      "priority": "optional",
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0",
+        "libappindicator3-1 | libayatana-appindicator3-1"
+      ]
+    },
+    "rpm": {
+      "depends": [
+        "gtk3",
+        "libnotify",
+        "nss",
+        "libXScrnSaver",
+        "(libXtst or libXtst6)",
+        "xdg-utils",
+        "at-spi2-core",
+        "(libuuid or libuuid1)",
+        "libayatana-appindicator-gtk3"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "installerHeader": "assets/nsis-header.bmp",
+      "installerSidebar": "assets/nsis-sidebar.bmp",
+      "uninstallerSidebar": "assets/nsis-uninstaller-sidebar.bmp",
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "artifactName": "duopi Setup ${version}.${ext}",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "duopi",
+      "uninstallDisplayName": "duopi",
+      "runAfterFinish": true,
+      "script": "build/installer.nsi"
+    }
+  }
+}

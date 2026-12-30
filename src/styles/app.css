@@ -1,0 +1,3833 @@
+/* ═══════════════════════════════════════════════════════════
+   duopi — раскладка приложения, карточки, плеер, настройки
+   ═══════════════════════════════════════════════════════════ */
+
+.shell {
+  position: relative;
+  z-index: 1;
+  height: 100vh;
+  display: grid;
+  grid-template-columns: var(--sidebar-w) 1fr;
+  grid-template-rows: 1fr var(--player-h);
+  /* разворот/свёртывание панели по кнопке — плавно, без рывка контента.
+     Длительность та же, что у transition: width у .sidebar — идёт синхронно */
+  transition: grid-template-columns calc(0.26s * var(--anim-mult, 1)) var(--ease-out);
+}
+/* во время перетаскивания ширины переход мешает — ползунок должен
+   идти ровно за курсором */
+body.resizing .shell,
+body.resizing .sidebar {
+  transition: none;
+}
+.shell.no-player {
+  grid-template-rows: 1fr 0;
+}
+
+/* ═══════════ панель справа (база — до всех media query) ═══════════ */
+.shell.side-right {
+  grid-template-columns: 1fr var(--sidebar-w);
+}
+.shell.side-right .sidebar {
+  grid-column: 2;
+  border-right: 0;
+  border-left: 1px solid var(--border);
+}
+.shell.side-right .main {
+  grid-column: 1;
+}
+.shell.side-right .side-resize {
+  right: auto;
+  left: -4px;
+}
+.shell.side-right.collapsed {
+  grid-template-columns: 1fr var(--sidebar-mini, 68px);
+}
+
+/* ═══════════ боковая панель ═══════════ */
+.sidebar {
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 14px 14px;
+  background: var(--bg-2);
+  border-right: 1px solid var(--border);
+  min-height: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 4px 8px 16px;
+}
+.brand-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.35);
+}
+.brand-name {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  background: var(--accent);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 13px;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 14px;
+  width: 100%;
+  text-align: left;
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease),
+    transform var(--dur) var(--ease-out);
+  position: relative;
+}
+.nav-item:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.nav-item.active {
+  color: var(--text);
+  background: rgba(var(--accent-rgb), 0.22);
+}
+.nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 22%;
+  bottom: 22%;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+.nav-item.active .material-symbols-outlined {
+  color: var(--accent);
+}
+.nav-item .material-symbols-outlined {
+  font-size: 21px;
+}
+
+.side-block {
+  margin-top: 16px;
+  padding: 0 6px;
+  min-height: 0;
+}
+.side-title {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--faint);
+  font-weight: 700;
+  margin-bottom: 9px;
+}
+/* ─── плейлисты в панели ─── */
+.side-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.side-add {
+  border: 0;
+  background: transparent;
+  color: var(--faint);
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.side-add:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.side-add .material-symbols-outlined {
+  font-size: 17px;
+}
+.side-playlists {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.side-pl {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 6px 7px 9px;
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--muted);
+  cursor: pointer;
+  position: relative;
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.side-pl:hover {
+  background: var(--hover);
+}
+.side-pl.on {
+  background: var(--hover);
+  color: var(--text);
+}
+.side-pl-ic {
+  display: flex;
+  flex: none;
+}
+.side-pl-ic .material-symbols-outlined {
+  font-size: 17px;
+  color: var(--faint);
+}
+.side-pl.on .side-pl-ic .material-symbols-outlined {
+  color: var(--accent);
+}
+.side-pl-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.side-pl-dl,
+.side-pl-menu {
+  border: 0;
+  background: transparent;
+  color: var(--faint);
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  flex: none;
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease), background var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+.side-pl:hover .side-pl-dl,
+.side-pl:hover .side-pl-menu,
+.side-pl-dl:focus-visible,
+.side-pl-menu:focus-visible {
+  opacity: 1;
+}
+.side-pl-dl:hover,
+.side-pl-menu:hover {
+  background: var(--panel-2);
+  color: var(--text);
+}
+.side-pl-dl .material-symbols-outlined,
+.side-pl-menu .material-symbols-outlined {
+  font-size: 16px;
+}
+/* строка ввода нового плейлиста */
+.side-pl-new {
+  margin-top: 6px;
+}
+.side-pl-new input {
+  width: 100%;
+  border: 1px solid var(--border-strong);
+  background: var(--hover);
+  color: var(--text);
+  border-radius: 9px;
+  padding: 7px 9px;
+  font-size: 13px;
+  outline: none;
+}
+.side-pl-new input:focus {
+  border-color: var(--accent);
+}
+/* меню «три точки» */
+.side-menu {
+  position: fixed;
+  z-index: 90;
+  min-width: 216px;
+  background: var(--glass-2);
+  backdrop-filter: blur(26px) saturate(160%);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 5px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: menu-pop calc(0.14s * var(--anim-mult, 1)) var(--ease);
+}
+.side-menu button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+}
+.side-menu button:hover {
+  background: var(--hover);
+}
+.side-menu button.danger {
+  color: #f87171;
+}
+.side-menu .material-symbols-outlined {
+  font-size: 16px;
+  color: var(--faint);
+}
+.side-menu button.danger .material-symbols-outlined {
+  color: inherit;
+}
+@keyframes menu-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.side-foot {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 12px;
+}
+.ver {
+  font-size: 11.5px;
+  color: var(--faint);
+  padding: 4px 13px;
+}
+
+/* ═══════════ верхняя панель ═══════════ */
+.main {
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+}
+
+.topbar {
+  height: var(--topbar-h);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 0 0 20px;
+  -webkit-app-region: drag;
+  background: var(--glass);
+  backdrop-filter: blur(20px) saturate(160%);
+  border-bottom: 1px solid var(--border);
+  position: relative;
+  z-index: 6;
+  justify-content: flex-end;
+}
+.topbar > * {
+  -webkit-app-region: no-drag;
+}
+.topbar .drag {
+  position: absolute;
+  inset: 0;
+  -webkit-app-region: drag;
+  pointer-events: none;
+}
+
+.searchbox {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 40px;
+  padding: 0 12px;
+  /* по центру шапки */
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(520px, 44vw);
+  min-width: 200px;
+  border-radius: 999px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  transition: all var(--dur) var(--ease);
+}
+.searchbox:focus-within {
+  background: var(--panel-2);
+  border-color: rgba(var(--accent-rgb), 0.55);
+  box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.14);
+  color: var(--text);
+}
+.searchbox input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  outline: none;
+  color: var(--text);
+  font-size: 14px;
+}
+.searchbox input::-webkit-search-cancel-button {
+  display: none;
+}
+.searchbox .clear {
+  display: flex;
+  color: var(--muted);
+}
+
+.top-actions {
+  display: flex;
+  gap: 4px;
+  /* searchbox ограничен max-width — прижимаем действия и кнопки окна к правому краю */
+  margin-left: auto;
+}
+
+/* Кнопки окна — в правом углу, на всю высоту шапки, как у обычного приложения */
+.wcontrols {
+  display: flex;
+  gap: 0;
+  align-self: stretch;
+  margin-left: 8px;
+  border-left: 1px solid var(--border);
+}
+.wc {
+  width: 46px;
+  height: 100%;
+  border-radius: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.wc .material-symbols-outlined {
+  font-size: 18px;
+}
+.wc:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.wc:active {
+  background: rgba(var(--accent-rgb), 0.22);
+}
+.wc-close:hover {
+  background: #e81123;
+  color: #fff;
+}
+.wc-close:active {
+  background: #c50f1f;
+  color: #fff;
+}
+
+/* ═══════════ область контента ═══════════ */
+.viewport {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 26px 30px 46px;
+  scroll-behavior: smooth;
+}
+.viewport::-webkit-scrollbar {
+  width: 11px;
+}
+
+.view {
+  max-width: 1360px;
+  margin: 0 auto;
+}
+
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.page-title {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin: 0;
+}
+.page-sub {
+  color: var(--muted);
+  font-size: 14px;
+  margin-top: 5px;
+}
+.greeting {
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin: 0 0 6px;
+}
+.greeting span {
+  background: var(--accent);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ═══════════ герой ═══════════ */
+.hero {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 26px;
+  min-height: 260px;
+  padding: 26px;
+  border-radius: 26px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--bg-3);
+  margin-bottom: 34px;
+  box-shadow: var(--shadow);
+}
+.hero-bg {
+  position: absolute;
+  inset: -30%;
+  background-size: cover;
+  background-position: center;
+  filter: blur(60px) saturate(160%);
+  transform: scale(1.1);
+  opacity: 0.55;
+}
+.hero-shade {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+}
+html[data-theme='light'] .hero-shade {
+  background: rgba(255, 255, 255, 0.6);
+}
+.hero-art {
+  position: relative;
+  width: 176px;
+  height: 176px;
+  border-radius: 20px;
+  object-fit: contain;
+  background: var(--panel-2);
+  flex: none;
+  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.5);
+  animation: art-in calc(0.4s * var(--anim-mult, 1)) var(--ease-out);
+}
+.hero-info {
+  position: relative;
+  min-width: 0;
+  flex: 1;
+}
+.hero-kicker {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.75);
+  margin-bottom: 8px;
+}
+html[data-theme='light'] .hero-kicker {
+  color: var(--muted);
+}
+.hero-title {
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin: 0 0 6px;
+  color: #fff;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
+}
+html[data-theme='light'] .hero-title {
+  color: var(--text);
+  text-shadow: none;
+}
+.hero-artist {
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 15px;
+  margin-bottom: 18px;
+}
+html[data-theme='light'] .hero-artist {
+  color: var(--muted);
+}
+.hero-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.hero-art-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(var(--accent-rgb), 0.6);
+  color: #fff;
+}
+.hero-art-fallback .material-symbols-outlined {
+  font-size: 64px;
+  opacity: 0.9;
+}
+
+/* ═══════════ секции и карточки ═══════════ */
+.section {
+  margin-bottom: 38px;
+}
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.section-title {
+  font-size: 19px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+.section-head .material-symbols-outlined {
+  color: var(--accent);
+}
+.section-more {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  transition: color var(--dur) var(--ease);
+}
+.section-more:hover {
+  color: var(--accent);
+}
+
+/* ── карточки профилей исполнителей в выдаче поиска ── */
+.artist-strip {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+  margin-bottom: 22px;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+.artist-chip {
+  flex: 0 0 auto;
+  width: 104px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  text-align: center;
+}
+.artist-chip img,
+.artist-chip .material-symbols-outlined {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: var(--panel-2);
+  transition: transform var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out);
+}
+.artist-chip img {
+  object-fit: cover;
+  display: block;
+}
+.artist-chip .material-symbols-outlined {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 38px;
+  color: var(--muted);
+}
+.artist-chip:hover img,
+.artist-chip:hover .material-symbols-outlined {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.38);
+}
+.artist-chip:active img,
+.artist-chip:active .material-symbols-outlined {
+  transform: scale(0.96);
+}
+.artist-chip-name {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+/* ── «Музыка с устройства»: строка с кнопкой «Слушать всё» ── */
+.local-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.row {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  padding: 4px 4px 14px;
+  margin: -4px -4px 0;
+  scroll-snap-type: x proximity;
+}
+.row::-webkit-scrollbar {
+  height: 8px;
+}
+.row > * {
+  scroll-snap-align: start;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(186px, 1fr));
+  gap: 18px;
+}
+
+.card {
+  position: relative;
+  width: 186px;
+  flex: none;
+  padding: 11px;
+  border-radius: var(--radius);
+  background: var(--panel);
+  border: 1px solid transparent;
+  transition: transform var(--dur) var(--ease-out), background var(--dur) var(--ease),
+    border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+  cursor: pointer;
+  text-align: left;
+}
+.grid .card {
+  width: auto;
+}
+.card:hover {
+  background: var(--panel-2);
+  transform: translateY(-4px);
+  border-color: var(--border);
+  box-shadow: var(--shadow);
+}
+.card.playing {
+  border-color: rgba(var(--accent-rgb), 0.55);
+  background: rgba(var(--accent-rgb), 0.16);
+}
+.card-art {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--panel-2);
+  margin-bottom: 10px;
+}
+/* квадратная рамка + contain: обложка целиком, без обрезки краёв */
+/* обложка поверх заглушки: иначе .fallback (position:absolute) перекрывает <img> */
+.card-art img {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  background: var(--panel-2);
+  transition: transform calc(0.5s * var(--anim-mult, 1)) var(--ease-out);
+  animation: art-in calc(0.35s * var(--anim-mult, 1)) var(--ease-out);
+}
+.card:hover .card-art img {
+  transform: scale(1.03);
+}
+.card-art .fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(var(--accent-rgb), 0.35);
+  color: var(--text);
+}
+.card-art .fallback .material-symbols-outlined {
+  font-size: 42px;
+  opacity: 0.75;
+}
+.card-play {
+  position: absolute;
+  right: 9px;
+  bottom: 9px;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.4);
+  opacity: 0;
+  transform: translateY(10px) scale(0.85);
+  transition: all var(--dur) var(--ease-out);
+  z-index: 2;
+}
+.card:hover .card-play {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+/* у текущего трека кнопка видна всегда — на ней пауза/продолжение */
+.card.playing .card-play {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+.card-play:active {
+  transform: scale(0.92);
+}
+.card-rank {
+  position: absolute;
+  left: 8px;
+  top: 6px;
+  font-size: 30px;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.85);
+  text-shadow: 0 3px 14px rgba(0, 0, 0, 0.6);
+  line-height: 1;
+}
+.card-title {
+  font-size: 13.5px;
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card-sub {
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.card-badge {
+  position: absolute;
+  left: 18px;
+  top: 18px;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease);
+}
+.card:hover .card-badge {
+  opacity: 1;
+}
+
+/* список результатов */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.list-item {
+  display: grid;
+  grid-template-columns: 44px 1fr auto auto;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  transition: background var(--dur) var(--ease);
+  cursor: pointer;
+  text-align: left;
+}
+.list-item:hover {
+  background: var(--hover);
+}
+.list-item.playing {
+  background: rgba(var(--accent-rgb), 0.18);
+}
+.list-art {
+  width: 44px;
+  height: 44px;
+  border-radius: 9px;
+  object-fit: contain;
+  background: var(--panel-2);
+  overflow: hidden;
+}
+.list-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  animation: art-in calc(0.35s * var(--anim-mult, 1)) var(--ease-out);
+}
+.list-art-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+/* кнопка play/pause на обложке списка — по наведению (на ПК) */
+.list-art {
+  position: relative;
+}
+.art-play {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: rgba(6, 6, 14, 0.55);
+  color: #fff;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease-out);
+  z-index: 2;
+}
+.art-play .material-symbols-outlined {
+  font-size: 26px;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+@media (hover: hover) {
+  .list-item:hover .art-play {
+    opacity: 1;
+  }
+}
+/* у текущего трека кнопка видна всегда — на ней пауза/продолжение */
+.list-item.playing .art-play {
+  opacity: 1;
+}
+.art-play:active {
+  transform: scale(0.94);
+}
+.list-main {
+  min-width: 0;
+}
+.list-title {
+  font-weight: 650;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.list-sub {
+  color: var(--muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.list-meta {
+  color: var(--faint);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.list-actions {
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease);
+}
+.list-item:hover .list-actions {
+  opacity: 1;
+}
+/* лайк: у трека из избранного сердечко залитое, яркое и крупнее —
+   в списке избранного сразу видно, что трек лайкнут */
+.list-actions [data-fav].on {
+  color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.16);
+  width: 40px;
+  height: 40px;
+}
+.list-actions [data-fav].on .material-symbols-outlined {
+  font-size: 24px;
+  font-variation-settings: 'FILL' 1;
+}
+/* и кнопки строки не спрятаны за hover, если в ней лайк */
+.list-item:has([data-fav].on) .list-actions {
+  opacity: 1;
+}
+
+/* лайк на плеерах — та же залитая акцентная плашка, что и в списках */
+#pl-fav.on,
+#np-fav.on {
+  color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.16);
+  border: 1px solid rgba(var(--accent-rgb), 0.45);
+}
+#pl-fav.on .material-symbols-outlined,
+#np-fav.on .material-symbols-outlined {
+  font-variation-settings: 'FILL' 1;
+}
+
+/* пустые состояния и скелетоны */
+.empty {
+  text-align: center;
+  padding: 60px 20px;
+  color: var(--muted);
+}
+.empty .material-symbols-outlined {
+  font-size: 54px;
+  color: var(--faint);
+  opacity: 0.6;
+}
+.empty h3 {
+  color: var(--text);
+  margin: 14px 0 6px;
+  font-size: 17px;
+}
+.empty p {
+  margin: 0 0 18px;
+}
+.skel-row {
+  display: flex;
+  gap: 16px;
+}
+.skel-card {
+  width: 186px;
+  height: 236px;
+  flex: none;
+  border-radius: var(--radius);
+}
+
+/* ═══════════ плеер ═══════════ */
+.player {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  /* симметричная сетка 1fr / 2fr / 1fr: центральная колонка (кнопки и
+     прогресс) всегда по центру окна. Налезание громкости давала
+     врождённая ширина input[type=range] — она чинится min-width:0 ниже */
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) minmax(300px, 2fr) minmax(160px, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+  background: var(--glass-2);
+  backdrop-filter: blur(24px) saturate(160%);
+  border-top: 1px solid var(--border);
+  z-index: 20;
+  overflow: hidden;
+}
+.player[hidden] {
+  display: none;
+}
+/* Тонкая полоса прогресса — только на телефоне (там скрыт ползунок).
+   На ПК она занимает первую ячейку grid и сдвигает всю вёрстку плеера:
+   обложка уезжает в центр, управление — в угол, правая колонка (громкость,
+   текст, очередь) уходит на второй ряд и обрезается overflow. */
+html:not(.bridge) .player > .pl-progress {
+  display: none;
+}
+
+/* скрытый контейнер виджета SoundCloud (iframe должен существовать в DOM) */
+.sc-holder {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  left: -9999px;
+  top: 0;
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.sc-holder iframe {
+  width: 320px;
+  height: 130px;
+  border: 0;
+}
+
+.pl-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.pl-art {
+  width: 48px;
+  height: 48px;
+  border-radius: 11px;
+  object-fit: contain;
+  background: var(--panel-2);
+  flex: none;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+/* обложка в баре плеера: квадрат, целиком, без обрезки */
+.pl-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  background: var(--panel-2);
+  animation: art-in calc(0.35s * var(--anim-mult, 1)) var(--ease-out);
+}
+.pl-art .material-symbols-outlined {
+  font-size: 26px;
+}
+/* любая обложка проявляется плавно, а не выскакивает */
+@keyframes art-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.pl-art-wrap {
+  position: relative;
+  flex: none;
+}
+.pl-art-wrap .eq {
+  position: absolute;
+  right: -6px;
+  bottom: -4px;
+  padding: 3px 4px;
+  background: var(--glass-2);
+  border-radius: 6px;
+  height: auto;
+}
+.pl-meta {
+  min-width: 0;
+}
+.pl-title {
+  font-weight: 650;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pl-sub {
+  color: var(--muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.pl-center {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+.pl-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.pl-play {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  box-shadow: none;
+  transition: transform var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease);
+}
+.pl-play:hover {
+  transform: scale(1.06);
+  box-shadow: none;
+}
+.pl-play:active {
+  transform: scale(0.94);
+}
+.pl-play .material-symbols-outlined {
+  font-size: 24px;
+}
+.pl-seek {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pl-time {
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  width: 36px;
+  text-align: center;
+}
+
+/* Плавная заливка ползунков: @property даёт анимировать градиент,
+   иначе background-gradieт не transition'ится и шкала дёргается. */
+@property --val {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+.range {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1;
+  height: 5px;
+  border-radius: 99px;
+  background: linear-gradient(
+    90deg,
+    var(--accent) 0%,
+    var(--accent) var(--val, 0%),
+    var(--panel-3) var(--val, 0%),
+    var(--panel-3) 100%
+  );
+  outline: none;
+  cursor: pointer;
+  transition: --val calc(0.12s * var(--anim-mult, 1)) linear, height calc(0.18s * var(--anim-mult, 1)) var(--ease);
+}
+/* во время drag заливка идёт ровно за пальцем/мышью */
+.range:active {
+  transition: height calc(0.18s * var(--anim-mult, 1)) var(--ease);
+}
+.range:hover {
+  height: 7px;
+}
+.range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+.range:hover::-webkit-slider-thumb {
+  opacity: 1;
+}
+.range:active::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+.range::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.pl-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+}
+.pl-vol {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 104px;
+  min-width: 0;
+}
+/* у input[type=range] есть внутренняя (врождённая) ширина ~129px —
+   без min-width:0 и width:100% он вылезает из .pl-vol и заезжает
+   на соседние кнопки («тексты песен», «очередь») */
+.pl-vol .range,
+.pl-seek .range {
+  min-width: 0;
+  width: 100%;
+}
+.pl-source {
+  margin-right: 6px;
+}
+
+/* ═══════════ очередь ═══════════ */
+.queue-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: var(--player-h);
+  width: 390px;
+  max-width: 92vw;
+  background: var(--glass-2);
+  backdrop-filter: blur(26px) saturate(160%);
+  border-left: 1px solid var(--border);
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(100%);
+  /* закрытая панель полностью убираем с рендера: её box-shadow иначе
+     даёт серую полосу вдоль правого края окна (видно на светлых темах) */
+  visibility: hidden;
+  transition: transform var(--dur) var(--ease-out), visibility 0s linear var(--dur);
+  box-shadow: -20px 0 60px rgba(0, 0, 0, 0.35);
+}
+.queue-panel[hidden] {
+  display: flex;
+}
+.queue-panel.open {
+  transform: translateX(0);
+  visibility: visible;
+  transition: transform var(--dur) var(--ease-out), visibility 0s linear 0s;
+}
+.queue-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 18px 12px;
+  font-weight: 750;
+  font-size: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.queue-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px;
+}
+.scrim {
+  position: fixed;
+  inset: 0;
+  background: var(--scrim);
+  z-index: 110;
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease);
+}
+.scrim.open {
+  opacity: 1;
+}
+.scrim[hidden] {
+  display: block;
+  pointer-events: none;
+}
+
+/* ═══════════ настройки ═══════════ */
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  max-width: 860px;
+}
+.set-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.set-head {
+  padding: 18px 22px 4px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.set-head .material-symbols-outlined {
+  color: var(--accent);
+}
+.set-head h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 750;
+}
+.set-desc {
+  padding: 0 22px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.set-body {
+  padding: 16px 22px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.set-row:last-child {
+  border-bottom: 0;
+}
+/* ряд, недоступный при текущем состоянии: например, hover-разворот
+   имеет смысл только у свёрнутой панели */
+.set-row.is-disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.set-row .label {
+  font-weight: 650;
+  font-size: 14px;
+}
+.set-row .hint {
+  color: var(--muted);
+  font-size: 12.5px;
+  margin-top: 3px;
+  max-width: 460px;
+}
+.set-row .row-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.set-row .row-main .material-symbols-outlined {
+  color: var(--muted);
+}
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
+  gap: 10px;
+}
+.swatch {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  transition: transform var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease);
+  position: relative;
+}
+.swatch:hover {
+  transform: scale(1.1);
+}
+.swatch.on {
+  box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--accent);
+  transform: scale(1.05);
+}
+.swatch.on::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+.theme-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 14px;
+}
+.theme-card {
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  padding: 12px;
+  cursor: pointer;
+  transition: all var(--dur) var(--ease-out);
+  background: var(--panel);
+  text-align: left;
+}
+.theme-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--border-strong);
+}
+.theme-card.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.16);
+}
+.theme-preview {
+  height: 66px;
+  border-radius: 9px;
+  margin-bottom: 9px;
+  overflow: hidden;
+  position: relative;
+  border: 1px solid var(--border);
+}
+.theme-preview.dark {
+  background: #08080e;
+}
+.theme-preview.light {
+  background: #f4f4f8;
+}
+.theme-preview.system {
+  background: linear-gradient(90deg, #08080e 50%, #f4f4f8 50%);
+}
+.theme-preview::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  width: 44%;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--accent);
+  opacity: 0.85;
+}
+.theme-preview::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: 24px;
+  right: 8px;
+  bottom: 8px;
+  border-radius: 6px;
+  background: rgba(128, 128, 150, 0.28);
+}
+.theme-card .name {
+  font-weight: 650;
+  font-size: 13.5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.theme-card .name .material-symbols-outlined {
+  font-size: 18px;
+  color: var(--accent);
+  opacity: 0;
+}
+.theme-card.on .name .material-symbols-outlined {
+  opacity: 1;
+}
+
+.lang-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px;
+}
+.lang-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 15px;
+  border-radius: 14px;
+  border: 2px solid var(--border);
+  background: var(--panel);
+  cursor: pointer;
+  transition: all var(--dur) var(--ease-out);
+  text-align: left;
+}
+.lang-card:hover {
+  transform: translateY(-3px);
+}
+.lang-card.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.16);
+}
+.lang-flag {
+  font-size: 26px;
+  line-height: 1;
+}
+.lang-name {
+  font-weight: 700;
+}
+.lang-native {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+/* источники */
+.src-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+.src-row:last-child {
+  border-bottom: 0;
+}
+.src-ico {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  font-size: 20px;
+  color: #fff;
+}
+.src-ico .src-svg {
+  width: 22px;
+  height: 22px;
+}
+.src-ico.youtube {
+  background: #ff4d4d;
+}
+.src-ico.spotify {
+  background: #1ed760;
+}
+.src-ico.soundcloud {
+  background: #ff8a3d;
+}
+.src-ico.web {
+  background: #a238ff;
+}
+.src-ico.ng {
+  background: #ffb300;
+}
+.src-main {
+  flex: 1;
+  min-width: 0;
+}
+.src-name {
+  font-weight: 700;
+  font-size: 14.5px;
+}
+.src-hint {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+/* telegram */
+.tg-box {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.tg-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  counter-reset: step;
+}
+.tg-step {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.tg-step b {
+  color: var(--text);
+}
+.tg-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(var(--accent-rgb), 0.18);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  margin-top: 1px;
+}
+.tg-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  border-radius: 12px;
+  background: rgba(var(--accent-rgb), 0.14);
+  border: 1px dashed rgba(var(--accent-rgb), 0.5);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--text);
+}
+.tg-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 15px;
+  border-radius: 12px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  font-size: 13.5px;
+}
+.tg-status .dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--faint);
+  flex: none;
+}
+.tg-status.on .dot {
+  background: #22c55e;
+  box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.18);
+  animation: pulse calc(1.8s * var(--anim-mult, 1)) infinite;
+}
+@keyframes pulse {
+  50% {
+    box-shadow: 0 0 0 7px rgba(34, 197, 94, 0.05);
+  }
+}
+.tg-wait {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--panel-3);
+  border-top-color: var(--accent);
+  animation: spin calc(0.8s * var(--anim-mult, 1)) linear infinite;
+  flex: none;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.about {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.about img {
+  width: 72px;
+  height: 72px;
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+.about .meta b {
+  font-size: 17px;
+}
+.about .meta div {
+  color: var(--muted);
+  font-size: 13px;
+}
+.link-btn {
+  color: var(--accent);
+  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.link-btn:hover {
+  text-decoration: underline;
+}
+
+/* тост-кнопки в заголовках */
+.head-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+/* действия шапки — иконочные кнопки с плотной плашкой */
+.head-actions .icon-btn,
+.artist-actions .icon-btn,
+.local-bar .icon-btn,
+.import-bar .icon-btn,
+.imp-actions .icon-btn {
+  width: 44px;
+  height: 44px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  color: var(--text);
+}
+.artist-actions .icon-btn,
+.import-bar .icon-btn,
+.imp-actions .icon-btn {
+  width: 46px;
+  height: 46px;
+}
+.head-actions .icon-btn:disabled,
+.imp-actions .icon-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+/* крупная иконочная кнопка (страницы артиста/альбома, импорт) */
+.icon-btn-lg {
+  width: 52px;
+  height: 52px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  color: var(--text);
+}
+.icon-btn-lg .material-symbols-outlined {
+  font-size: 26px;
+}
+/* счётчик на иконочной кнопке («скачать ещё N», «добавить N») */
+.icon-btn {
+  position: relative;
+}
+.icon-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--bg);
+  border: 1px solid var(--bg);
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* реагируем на узкие окна (окно на половину экрана и т.п.) */
+@media (max-width: 1120px) {
+  :root {
+    --sidebar-w: 200px;
+  }
+  .player {
+    grid-template-columns: minmax(150px, 1fr) minmax(260px, 1.8fr) minmax(150px, 1fr);
+    gap: 10px;
+    padding: 0 12px;
+  }
+  .pl-vol {
+    width: 72px;
+  }
+  .pl-title {
+    font-size: 13.5px;
+  }
+  /* тесно: тексты песен и очередь доступны из полного плеера */
+  #pl-lyrics {
+    display: none;
+  }
+}
+@media (max-width: 980px) {
+  .pl-right .pl-source {
+    display: none;
+  }
+  .pl-vol {
+    width: 60px;
+  }
+}
+
+/* ═══════════ профиль Telegram ═══════════ */
+.side-profile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 9px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  transition: background var(--dur) var(--ease), transform var(--dur) var(--ease-out);
+}
+.side-profile[hidden] {
+  display: none;
+}
+.side-profile:hover {
+  background: var(--hover);
+  transform: translateX(2px);
+}
+.side-profile .avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--panel-3);
+  color: var(--text);
+}
+.side-profile .avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: art-in calc(0.4s * var(--anim-mult, 1)) var(--ease-out);
+}
+.side-profile .avatar .material-symbols-outlined {
+  font-size: 20px;
+}
+.side-profile .who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+.side-profile .who b {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.side-profile .who i {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--faint);
+}
+.avatar .initials {
+  color: var(--text);
+  font-weight: 800;
+  font-size: 15px;
+}
+
+/* карточка профиля в настройках */
+.profile-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.profile-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--panel-3);
+  color: var(--text);
+}
+.profile-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: art-in calc(0.4s * var(--anim-mult, 1)) var(--ease-out);
+}
+.profile-avatar .material-symbols-outlined {
+  font-size: 30px;
+}
+.profile-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.profile-meta b {
+  font-size: 16px;
+  font-weight: 750;
+}
+.profile-meta .handle {
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.profile-meta i {
+  font-style: normal;
+  color: var(--faint);
+  font-size: 12.5px;
+}
+
+/* слайдер прозрачности в настройках */
+.inline-range {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(320px, 48%);
+}
+.inline-range .range {
+  flex: 1;
+}
+.range-val {
+  font-size: 12.5px;
+  color: var(--muted);
+  min-width: 40px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* превью новых тем */
+.theme-preview.white {
+  background: #ffffff;
+  border-color: rgba(0, 0, 0, 0.16);
+}
+.theme-preview.gray {
+  background: #2a2a2f;
+}
+.theme-preview.amoled {
+  background: #000000;
+  border-color: rgba(255, 255, 255, 0.16);
+}
+.theme-preview.navy {
+  background: #0a1124;
+}
+.theme-preview.forest {
+  background: #08190f;
+}
+.theme-preview.wine {
+  background: #1a0a0f;
+}
+.theme-preview.lite {
+  background: #17171d;
+}
+
+/* состояние сервисов в боковой панели */
+.side-src .dot.down {
+  background: #f87171 !important;
+  box-shadow: 0 0 8px rgba(248, 113, 113, 0.75);
+}
+
+/* ────── чуть лучшие анимации ────── */
+.nav-item.active::before {
+  animation: nav-pill calc(0.35s * var(--anim-mult, 1)) var(--ease-out) both;
+}
+@keyframes nav-pill {
+  from {
+    transform: scaleY(0.4);
+    opacity: 0;
+  }
+}
+.set-card {
+  transition: transform calc(0.4s * var(--anim-mult, 1)) var(--ease-out), border-color calc(0.3s * var(--anim-mult, 1)) var(--ease);
+}
+.pl-play {
+  transition: transform calc(0.3s * var(--anim-mult, 1)) var(--ease-out), box-shadow calc(0.3s * var(--anim-mult, 1)) var(--ease);
+}
+.pl-play:hover {
+  transform: scale(1.07);
+}
+.pl-play:active {
+  transform: scale(0.94);
+}
+
+/* ═══════════ мобильная раскладка (iPhone/Android) ═══════════
+   На узких экранах боковая панель превращается в нижнюю навигацию,
+   плеер становится компактным, оконные кнопки скрываются. */
+@media (max-width: 900px) {
+  :root {
+    --player-h: 76px;
+    --topbar-h: 54px;
+  }
+  .shell {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr auto auto;
+  }
+  .shell.side-right,
+  .shell.side-right.collapsed {
+    grid-template-columns: 1fr;
+  }
+  .shell.side-right .sidebar {
+    grid-column: 1;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+  .shell.side-right .main {
+    grid-column: 1;
+  }
+  .shell.side-right .side-resize {
+    display: none;
+  }
+  .shell.no-player {
+    grid-template-rows: 1fr 0 auto;
+  }
+  .main {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+  }
+  .player {
+    grid-column: 1;
+    grid-row: 2;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 10px;
+    padding: 0 12px;
+  }
+  .pl-seek,
+  .pl-vol,
+  #pl-mute,
+  #pl-shuffle,
+  #pl-repeat {
+    display: none;
+  }
+  .pl-title {
+    font-size: 14.5px;
+  }
+  .pl-art {
+    width: 46px;
+    height: 46px;
+  }
+
+  /* нижняя навигация вместо сайдбара */
+  .sidebar {
+    grid-column: 1;
+    grid-row: 3;
+    flex-direction: row;
+    align-items: center;
+    gap: 2px;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    border-right: 0;
+    border-top: 1px solid var(--border);
+    background: var(--glass-2);
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .brand,
+  .side-block {
+    display: none;
+  }
+  .nav {
+    flex-direction: row;
+    flex: 1;
+    gap: 2px;
+    justify-content: space-around;
+  }
+  .nav-item {
+    flex-direction: column;
+    gap: 3px;
+    align-items: center;
+    width: auto;
+    padding: 6px 8px;
+    font-size: 10.5px;
+    text-align: center;
+  }
+  .nav-item.active::before {
+    display: none;
+  }
+  .nav-item.active {
+    background: rgba(var(--accent-rgb), 0.16);
+    color: var(--accent);
+  }
+  .side-foot {
+    margin: 0;
+    padding-top: 0;
+    flex-direction: row;
+  }
+  .side-profile .who {
+    display: none;
+  }
+  .side-profile {
+    width: auto;
+    padding: 4px;
+  }
+
+  /* верхняя панель */
+  .topbar .drag,
+  .wcontrols {
+    display: none;
+  }
+  .topbar {
+    padding-left: 10px;
+    padding-right: 10px;
+    gap: 8px;
+  }
+  .queue-panel {
+    width: min(420px, 100%);
+  }
+}
+
+@media (max-width: 640px) {
+  .hero {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    min-height: 0;
+    padding: 18px;
+    border-radius: 20px;
+    margin-bottom: 26px;
+  }
+  .hero-art {
+    width: 120px;
+    height: 120px;
+    border-radius: 16px;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  }
+  .hero-title {
+    font-size: 25px;
+  }
+  .hero-actions .btn-lg {
+    padding: 11px 18px;
+    font-size: 14px;
+  }
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(138px, 1fr));
+    gap: 13px;
+  }
+  .card {
+    width: auto;
+  }
+  .page-title {
+    font-size: 24px;
+  }
+  .settings {
+    gap: 14px;
+  }
+  .set-card {
+    border-radius: 15px;
+  }
+  .set-body {
+    padding: 14px;
+  }
+  .theme-cards {
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    gap: 9px;
+  }
+  .inline-range {
+    width: 100%;
+  }
+  .set-row {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .queue-panel {
+    width: 100%;
+  }
+}
+
+/* ═══════════ VIP-корона рядом с ником ═══════════ */
+.crown {
+  display: inline-block;
+  font-size: 0.95em;
+  line-height: 1;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.55));
+  animation: crown-in calc(0.45s * var(--anim-mult, 1)) var(--ease-out) both;
+  transform-origin: bottom center;
+}
+@keyframes crown-in {
+  from {
+    transform: translateY(4px) scale(0.4) rotate(-20deg);
+    opacity: 0;
+  }
+}
+
+/* ═══════════ белый флаг языка ═══════════ */
+.flag-white {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #101018;
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  flex: none;
+}
+.flag-white svg {
+  display: block;
+}
+.ob-choice .flag-white {
+  width: 34px;
+  height: 34px;
+}
+
+/* ═══════════ отключённый акцент (чёрный на тёмных темах) ═══════════ */
+.swatch.off,
+.ob-swatch.off {
+  opacity: 0.22;
+  filter: grayscale(1);
+  pointer-events: none;
+}
+
+/* ═══════════════════ МИКС: карточка подборки ═══════════════════ */
+.mix-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 20px;
+  border-radius: 22px;
+  margin-bottom: 26px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--bg-3);
+  box-shadow: var(--shadow);
+}
+.mix-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(var(--accent-rgb), 0.1);
+  opacity: 0.16;
+  pointer-events: none;
+}
+.mix-icon {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  color: var(--text);
+  background: var(--panel-3);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+}
+.mix-text {
+  position: relative;
+  min-width: 0;
+  flex: 1;
+}
+.mix-text b {
+  font-size: 17px;
+}
+.mix-text div {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.mix-play {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text);
+  background: var(--panel-2);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+  transition: transform calc(0.18s * var(--anim-mult, 1)) var(--ease-out), filter calc(0.18s * var(--anim-mult, 1));
+}
+.mix-play:hover {
+  filter: brightness(1.1);
+}
+.mix-play:active {
+  transform: scale(0.96);
+}
+.mix-play .material-symbols-outlined {
+  font-size: 20px;
+}
+.mix-play.loading {
+  pointer-events: none;
+  opacity: 0.8;
+}
+.mix-play.loading .material-symbols-outlined {
+  animation: mix-spin calc(0.9s * var(--anim-mult, 1)) linear infinite;
+}
+@keyframes mix-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 640px) {
+  .mix-card {
+    padding: 14px 16px;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .mix-play {
+    width: 100%;
+    justify-content: center;
+    margin-top: 4px;
+  }
+}
+
+/* ═══════════ герой главной: микс с анимацией точек ═══════════ */
+.mix-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 330px;
+  border-radius: 24px;
+  margin-bottom: 26px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+.mix-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.hero-content {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 34px 22px;
+  text-align: center;
+}
+.hero-now {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 13px;
+  animation: hero-in calc(0.35s * var(--anim-mult, 1)) var(--ease);
+}
+.hero-now[hidden] {
+  display: none;
+}
+@keyframes hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+.hero-art {
+  width: 156px;
+  height: 156px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--panel-2);
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--faint);
+}
+.hero-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.hero-art .material-symbols-outlined {
+  font-size: 56px;
+}
+.hero-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: 460px;
+}
+.hero-meta b {
+  font-size: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hero-meta span {
+  font-size: 13.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mix-hero .mix-text {
+  flex: none;
+}
+.mix-hero .mix-text b {
+  font-size: 16px;
+}
+@media (max-width: 640px) {
+  .mix-hero {
+    min-height: 280px;
+  }
+  .hero-art {
+    width: 128px;
+    height: 128px;
+  }
+  .hero-meta b {
+    font-size: 16px;
+  }
+}
+
+/* ═══════════ история прослушиваний в боковой панели ═══════════ */
+.side-history-block {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+}
+.side-history {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  flex: 1;
+}
+.side-hist-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 8px;
+  margin-bottom: 3px;
+  border-radius: 11px;
+  cursor: pointer;
+  transition: background calc(0.16s * var(--anim-mult, 1)) var(--ease-out);
+}
+.side-hist-item:hover {
+  background: var(--panel);
+}
+.side-hist-item .hist-ic {
+  font-size: 15px;
+  color: var(--muted);
+  flex: none;
+}
+.side-hist-txt {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.side-hist-txt b {
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #fff;
+}
+.side-hist-txt span {
+  font-size: 11px;
+  color: var(--muted);
+  opacity: 0.66;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* в светлой теме белый текст не читается */
+html[data-theme='light'] .side-hist-txt b {
+  color: var(--text);
+}
+
+/* ═══════════ кнопка скачивания: состояния ═══════════ */
+.icon-btn.busy .material-symbols-outlined {
+  animation: mix-spin calc(1s * var(--anim-mult, 1)) linear infinite;
+}
+.icon-btn.done {
+  color: var(--accent);
+}
+.icon-btn.done .material-symbols-outlined {
+  font-variation-settings: 'FILL' 1;
+}
+
+/* ═══════════ очередь: кнопки листания вместо ползунка ═══════════ */
+.queue-body {
+  scrollbar-width: none; /* скроллбар убран — листаем кнопками */
+}
+.queue-body::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+.queue-nav {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+  margin-right: 6px;
+}
+
+/* ═══════════ HUD плейлистов (кнопка в шапке) ═══════════ */
+#pl-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+}
+.pl-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 14px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+.pl-row:hover {
+  background: var(--hover);
+  border-color: var(--border-strong);
+}
+.pl-row-ic {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.pl-row-ic .material-symbols-outlined {
+  font-size: 22px;
+}
+.pl-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pl-row-main b {
+  font-size: 13.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pl-row-main i {
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.pl-row .icon-btn {
+  flex: none;
+  width: 34px;
+  height: 34px;
+}
+.pl-panel-new {
+  padding: 12px 14px 16px;
+  border-top: 1px solid var(--border);
+}
+.pl-panel-new input {
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 14px;
+  outline: none;
+  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+.pl-panel-new input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.queue-nav .icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+}
+.queue-nav .icon-btn:hover {
+  background: var(--panel);
+  color: var(--accent);
+}
+
+/* ═══════════ настройки: вкладки ═══════════ */
+.settings-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  /* без flex:none строка сжималась flex-родителем до 24px —
+     кнопки обрезались и «пропадали» при длинном контенте */
+  flex: none;
+  margin: 4px 0 22px;
+  padding: 6px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  width: fit-content;
+  max-width: 100%;
+}
+.settings-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 15px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background calc(0.16s * var(--anim-mult, 1)) var(--ease-out), color calc(0.16s * var(--anim-mult, 1)) var(--ease-out), transform calc(0.16s * var(--anim-mult, 1)) var(--ease-out);
+}
+.settings-tab .material-symbols-outlined {
+  font-size: 17px;
+}
+.settings-tab:hover {
+  color: var(--text);
+  background: var(--panel-3);
+}
+.settings-tab.on {
+  color: var(--text);
+  background: var(--panel-3);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.settings-tab.on .material-symbols-outlined {
+  font-variation-settings: 'FILL' 1;
+}
+
+/* ═══════════ «Только иконки» — настройка в «Оформление» ═══════════
+   Снимает подписи с кнопок (вкладки настроек, .btn с иконкой):
+   остаются одни иконки. Кнопки БЕЗ иконки (чистый текст) текст не теряют.
+   Боковая панель НЕ трогается: в ней подпись с иконкой остаётся
+   всегда, независимо от тумблера. */
+.icon-only .btn:has(.material-symbols-outlined, .src-svg) {
+  font-size: 0;
+  gap: 0;
+  padding-left: 12px;
+  padding-right: 12px;
+}
+.icon-only .btn:has(.material-symbols-outlined, .src-svg) .material-symbols-outlined {
+  font-size: 19px;
+}
+.icon-only .settings-tab {
+  font-size: 0;
+  gap: 0;
+  padding: 9px 12px;
+}
+.icon-only .settings-tab .material-symbols-outlined {
+  font-size: 19px;
+}
+.set-card {
+  transition: opacity calc(0.22s * var(--anim-mult, 1)) var(--ease-out), transform calc(0.22s * var(--anim-mult, 1)) var(--ease-out);
+}
+.set-card[hidden] {
+  display: none;
+}
+.settings .set-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 22%, var(--border));
+}
+
+/* ═══════════ комппактный вид ═══════════ */
+.compact .list-item {
+  padding: 6px 10px;
+}
+.compact .list-art {
+  width: 34px;
+  height: 34px;
+}
+.compact .list-title {
+  font-size: 13.5px;
+}
+.compact .list-sub {
+  font-size: 11.5px;
+}
+.compact .card {
+  width: 148px;
+}
+.compact .row {
+  gap: 12px;
+}
+
+/* ═══════════ кликабельные артист/название ═══════════ */
+.card-title,
+.card-sub,
+.list-title,
+.list-sub {
+  -webkit-appearance: none;
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: color calc(0.15s * var(--anim-mult, 1)) var(--ease-out);
+  /* кнопка — inline-block: без жёсткой ширины текст лезет за карточку */
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.card-sub {
+  display: flex;
+  width: 100%;
+}
+.card-title:hover,
+.list-title:hover {
+  color: var(--accent);
+}
+.card-sub:hover,
+.list-sub:hover {
+  color: var(--accent);
+  opacity: 0.9;
+}
+
+/* ═══════════ страница артиста / альбома ═══════════ */
+.page-back {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.page-back .icon-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+.artist-hero {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 26px;
+}
+.artist-pic {
+  width: 148px;
+  height: 148px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+  box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.7);
+  border: 1px solid var(--border);
+}
+.artist-pic.album-pic {
+  border-radius: 18px;
+}
+.artist-pic-fallback {
+  display: grid;
+  place-items: center;
+  background: var(--panel);
+}
+.artist-pic-fallback .material-symbols-outlined {
+  font-size: 56px;
+  color: var(--muted);
+}
+.artist-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* ═══════════ анимация скачивания ═══════════ */
+.icon-btn[data-download] {
+  position: relative;
+}
+.dl-ring {
+  position: absolute;
+  inset: 2px;
+  width: calc(100% - 4px);
+  height: calc(100% - 4px);
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+.dl-bg {
+  fill: none;
+  stroke: var(--panel-3);
+  stroke-width: 3;
+}
+.dl-fg {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  transition: stroke-dashoffset calc(0.25s * var(--anim-mult, 1)) linear;
+}
+.icon-btn.busy .dl-arrow {
+  font-size: 15px;
+  color: var(--accent);
+  animation: dl-bob calc(0.85s * var(--anim-mult, 1)) ease-in-out infinite;
+}
+.icon-btn.busy.indet .dl-ring {
+  animation: dl-spin calc(1.1s * var(--anim-mult, 1)) linear infinite;
+}
+/* пауза «Скачать всё»: кольцо и стрелка замирают на месте */
+.icon-btn.frozen .dl-ring,
+.icon-btn.frozen .dl-arrow {
+  animation-play-state: paused !important;
+}
+.icon-btn.frozen .dl-fg {
+  transition: none;
+}
+.icon-btn.done .material-symbols-outlined {
+  color: var(--accent);
+  animation: dl-pop calc(0.42s * var(--anim-mult, 1)) cubic-bezier(0.34, 1.56, 0.64, 1);
+  font-variation-settings: 'FILL' 1;
+}
+.icon-btn[data-download]:hover {
+  background: var(--panel);
+}
+@keyframes dl-bob {
+  0%,
+  100% {
+    transform: translateY(-2.5px);
+  }
+  50% {
+    transform: translateY(2.5px);
+  }
+}
+@keyframes dl-spin {
+  to {
+    transform: rotate(270deg);
+  }
+}
+@keyframes dl-pop {
+  0% {
+    transform: scale(0.2) rotate(-25deg);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.22) rotate(6deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0);
+  }
+}
+
+/* ═══════════ плеер: кликабельные название/исполнитель ═══════════ */
+.pl-title,
+#pl-sub {
+  -webkit-appearance: none;
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pl-title:hover {
+  color: var(--accent);
+}
+#pl-sub:hover {
+  color: var(--accent);
+  opacity: 1;
+}
+.pl-sub {
+  padding: 0;
+}
+#pl-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+/* «Скачать всё»: счётчик и состояния */
+.head-progress {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.btn.is-done {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+.btn.is-done .material-symbols-outlined {
+  animation: dl-pop calc(0.42s * var(--anim-mult, 1)) cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.btn-danger {
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.35);
+}
+.btn-danger:hover {
+  background: rgba(248, 113, 113, 0.12);
+}
+
+/* ═══════════ кнопки листания каруселей главной ═══════════ */
+.section-head {
+  position: relative;
+}
+.row-nav {
+  display: flex;
+  gap: 4px;
+  /* без margin-left:auto — иначе свободное место делится между счётчиком
+     (.section-more, у него тоже auto) и кнопками, и счётчик уезжает в центр.
+     Счётчик прижимает к кнопкам общий auto у .section-more */
+  /* кнопки листания видны всегда — не прячем под hover */
+}
+.row-nav .icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+.row-nav .icon-btn:hover {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+.row-nav .icon-btn:disabled {
+  opacity: 0.35;
+}
+.row {
+  scrollbar-width: none;
+}
+
+/* ═══════════ импорт треков ═══════════ */
+.import-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 22px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+.import-bar > .material-symbols-outlined {
+  color: var(--muted);
+}
+.import-input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  outline: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+.import-input::placeholder {
+  color: var(--muted);
+}
+/* строка-подсказка под загрузкой файла */
+.import-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: -8px 0 22px;
+}
+.import-hint .page-sub {
+  flex: 1;
+  min-width: 240px;
+}
+#imp-file-name {
+  cursor: pointer;
+}
+.imp-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.imp-cover {
+  width: 76px;
+  height: 76px;
+  border-radius: 14px;
+  object-fit: cover;
+  flex: none;
+  border: 1px solid var(--border);
+  box-shadow: 0 16px 40px -22px rgba(0, 0, 0, 0.8);
+}
+.imp-cover-fallback {
+  display: grid;
+  place-items: center;
+  background: var(--panel);
+  color: var(--muted);
+}
+.imp-title {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.imp-toolbar {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+}
+.imp-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 13px;
+  cursor: pointer;
+  transition: background calc(0.15s * var(--anim-mult, 1)) var(--ease-out);
+}
+.imp-row:hover {
+  background: var(--panel);
+}
+.imp-row.is-existing {
+  opacity: 0.55;
+}
+.imp-check {
+  display: none;
+}
+.imp-mark {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  border: 1.5px solid var(--border);
+  display: grid;
+  place-items: center;
+  flex: none;
+  transition: all calc(0.15s * var(--anim-mult, 1)) var(--ease-out);
+}
+.imp-mark .material-symbols-outlined {
+  font-size: 15px;
+  opacity: 0;
+  transform: scale(0.4);
+  transition: all calc(0.18s * var(--anim-mult, 1)) cubic-bezier(0.34, 1.56, 0.64, 1);
+  color: var(--text);
+}
+.imp-check:checked + .imp-mark {
+  background: var(--panel-3);
+  border-color: transparent;
+}
+.imp-check:checked + .imp-mark .material-symbols-outlined {
+  opacity: 1;
+  transform: scale(1);
+}
+.imp-check:disabled + .imp-mark {
+  opacity: 0.35;
+}
+.imp-badge {
+  font-size: 11.5px;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  padding: 2px 8px;
+  border-radius: 99px;
+  flex: none;
+}
+.imp-dur {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+.imp-list .list-main {
+  flex: 1;
+  min-width: 0;
+}
+.imp-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 22px;
+}
+.spin {
+  animation: dl-spin calc(1s * var(--anim-mult, 1)) linear infinite;
+}
+
+/* ═══════════ бегущая строка: длинный текст едет лентой ═══════════ */
+.has-marquee {
+  overflow: hidden;
+  text-overflow: clip !important;
+  white-space: nowrap;
+}
+.has-marquee .mq {
+  display: inline-block;
+  white-space: nowrap;
+  will-change: transform;
+  animation: mq-run var(--mq-dur, calc(6s * var(--anim-mult, 1))) linear infinite;
+  animation-delay: calc(0.7s * var(--anim-mult, 1));
+}
+/* лента едет только влево: две копии текста, сдвиг ровно на одну копию */
+@keyframes mq-run {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+.mq-gap {
+  display: inline-block;
+  width: 2em;
+}
+.has-marquee:hover .mq {
+  animation-play-state: paused;
+}
+
+/* ═══════════ боковая панель: сворачивание и размер ═══════════ */
+.side-collapse {
+  margin-left: auto;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  opacity: 0.55;
+}
+.side-collapse:hover {
+  opacity: 1;
+  background: var(--panel);
+}
+.side-resize {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  width: 7px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 5;
+}
+.side-resize:hover::after,
+body.resizing .side-resize::after {
+  content: '';
+  position: absolute;
+  inset: 0 2px;
+  background: var(--accent);
+  opacity: 0.5;
+  border-radius: 99px;
+}
+.sidebar {
+  position: relative;
+  /* явная ширина + transition: разворот панели (hover и кнопка) анимируется
+     плавно — сетка и панель меняются синхронно, без рывков и щелчков */
+  width: var(--sidebar-w);
+  transition: width calc(0.26s * var(--anim-mult, 1)) var(--ease-out);
+}
+body.resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
+/* свёрнутая панель — только иконки */
+.shell.collapsed {
+  grid-template-columns: var(--sidebar-mini, 68px) 1fr;
+}
+.shell.collapsed .sidebar {
+  padding-left: 10px;
+  padding-right: 10px;
+  overflow: hidden;
+  /* явная ширина рельса — чтобы hover-разворот анимировался от неё же */
+  width: var(--sidebar-mini, 68px);
+}
+.shell.collapsed .brand {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
+.shell.collapsed .brand-name,
+.shell.collapsed .side-title,
+.shell.collapsed .side-pl-name,
+.shell.collapsed .side-pl-dl,
+.shell.collapsed .side-pl-menu,
+.shell.collapsed .side-pl-new,
+.shell.collapsed .side-hist-txt,
+.shell.collapsed .side-profile .who,
+.shell.collapsed .side-history-block {
+  display: none;
+}
+.shell.collapsed .side-collapse {
+  display: none;
+}
+.shell.collapsed .nav-item {
+  justify-content: center;
+  padding: 11px 0;
+}
+.shell.collapsed .nav-item span:not(.material-symbols-outlined) {
+  display: none;
+}
+.shell.collapsed .side-pl {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
+.shell.collapsed .side-profile {
+  justify-content: center;
+}
+.shell.collapsed .side-resize {
+  right: -4px;
+}
+
+/* ═══════════ hover-разворот свёрнутой панели ═══════════
+   Панель раскрывается под курсором поверх контента:
+   колонка сетки остаётся узкой, поэтому содержимое не прыгает. */
+.shell.hover-open {
+  grid-template-columns: var(--sidebar-mini, 68px) 1fr;
+}
+.shell.side-right.hover-open {
+  grid-template-columns: 1fr var(--sidebar-mini, 68px);
+}
+/* панель висит поверх (position: fixed) и вышла из потока сетки —
+   без закрепления .main переставляется в узкую ячейку 68px
+   и содержимое схлопывается в ноль */
+.shell.hover-open .main {
+  grid-column: 2;
+}
+.shell.side-right.hover-open .main {
+  grid-column: 1;
+}
+.shell.hover-open .sidebar {
+  position: fixed;
+  top: 0;
+  /* панель останавливается над плеером — его видно целиком */
+  bottom: var(--player-h);
+  left: 0;
+  width: var(--sidebar-w, 236px);
+  z-index: 90;
+  /* метки не должны вылезать за край во время разворота (width анимируется) */
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-shadow: 0 0 46px rgba(0, 0, 0, 0.55);
+  /* анимация — transition: width на .sidebar (от ширины рельса к полной),
+     панель разворачивается на месте, а не уезжает за экран */
+}
+/* до первого трека плеера нет — панель доходит до низа окна */
+.shell.no-player.hover-open .sidebar {
+  bottom: 0;
+}
+.shell.side-right.hover-open .sidebar {
+  left: auto;
+  right: 0;
+}
+/* закрытие: панель сужается на месте до ширины рельса;
+   hover-open снимает JS по transitionend (страховочный таймер) */
+.shell.hover-open.peek-out .sidebar {
+  width: var(--sidebar-mini, 68px);
+}
+
+/* ═══════════ текст нигде не вылезает за layout ═══════════ */
+.card,
+.mix-text,
+.section-head,
+.list-main,
+.pl-meta {
+  overflow: hidden;
+}
+.card-title,
+.card-sub,
+.mix-text b,
+.mix-text div {
+  max-width: 100%;
+}
+/* картинки и иконки нельзя перетаскивать */
+img {
+  -webkit-user-drag: none;
+  user-select: none;
+  pointer-events: auto;
+}
+.brand-icon,
+.card-art,
+.list-art,
+.imp-cover,
+.artist-pic {
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+/* кнопка свернуть/развернуть: отдельным рядом под иконкой */
+.side-collapse {
+  margin-left: 10px;
+  margin-bottom: 6px;
+  width: 36px;
+  height: 32px;
+  border-radius: 10px;
+  opacity: 0.6;
+}
+.side-collapse:hover {
+  opacity: 1;
+  background: var(--panel);
+}
+.shell.collapsed .side-collapse {
+  display: grid;
+  place-items: center;
+  margin-left: auto;
+  margin-right: auto;
+  opacity: 0.85;
+}
+
+/* ═══════════ кнопка сворачивания — на уровне пунктов меню ═══════════ */
+.side-collapse {
+  margin: 2px 0 6px;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-sm);
+  opacity: 1;
+}
+.side-collapse .side-collapse-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.shell.collapsed .side-collapse {
+  display: flex;
+  justify-content: center;
+  padding: 11px 0;
+  margin: 2px 0 6px;
+}
+.shell.collapsed .side-collapse .side-collapse-label {
+  display: none;
+}
+
+/* ═══════════ оверлей «Текст песни» ═══════════ */
+.lyrics-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 115;
+  /* полностью непрозрачный чёрный — без размытия и полупрозрачности,
+     и на светлой теме тоже: тексты всегда читаются на чистом чёрном */
+  background: #000;
+  animation: none;
+}
+.lyrics-inner {
+  position: relative;
+  height: 100%;
+  padding: 26px 30px 96px;
+  display: flex;
+  flex-direction: column;
+}
+.lyrics-close {
+  position: absolute;
+  top: 18px;
+  right: 22px;
+  z-index: 2;
+  animation: lyrics-pop calc(0.4s * var(--anim-mult, 1)) calc(0.18s * var(--anim-mult, 1)) backwards var(--ease-out, ease-out);
+}
+@keyframes lyrics-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+.lyrics-cols {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 380px);
+  gap: 36px;
+  max-width: 1180px;
+  width: 100%;
+  margin: 0 auto;
+  animation: lyrics-rise calc(0.5s * var(--anim-mult, 1)) calc(0.06s * var(--anim-mult, 1)) backwards var(--ease);
+}
+@keyframes lyrics-rise {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+}
+.lyrics-left {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.lyrics-track {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: lyrics-drop calc(0.45s * var(--anim-mult, 1)) calc(0.16s * var(--anim-mult, 1)) backwards var(--ease);
+}
+@keyframes lyrics-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+.lyrics-lines {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 30vh 6px 40vh; /* запас сверху/снизу, чтобы центрировать строки */
+  scrollbar-width: thin;
+}
+.lyrics-line {
+  font-size: 19px;
+  line-height: 1.55;
+  font-weight: 600;
+  color: var(--muted);
+  opacity: 0.55;
+  padding: 5px 0;
+  transition: color calc(0.3s * var(--anim-mult, 1)), opacity calc(0.3s * var(--anim-mult, 1)), transform calc(0.3s * var(--anim-mult, 1));
+  transform-origin: left center;
+  /* строки выезжают по очереди: задержка задаётся как --d (порядковый
+     номер), шаг — миллисектунды, иначе вторая строка ждала бы 35 секунд */
+  animation: lyrics-line-in calc(0.5s * var(--anim-mult, 1)) calc(calc(0.2s * var(--anim-mult, 1)) + var(--d, 0) * calc(35ms * var(--anim-mult, 1))) backwards var(--ease);
+}
+@keyframes lyrics-line-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+.lyrics-line.on {
+  color: var(--text);
+  opacity: 1;
+  transform: scale(1.04);
+}
+.lyrics-empty {
+  font-size: 17px;
+  color: var(--muted);
+  opacity: 0.8;
+  animation: lyrics-line-in calc(0.5s * var(--anim-mult, 1)) calc(0.25s * var(--anim-mult, 1)) backwards var(--ease);
+}
+
+/* ——— закрытие: размытие спадает, контент уходит вниз, строки гаснут ——— */
+.lyrics-overlay.closing {
+  pointer-events: none;
+  animation: lyrics-unblur calc(0.36s * var(--anim-mult, 1)) var(--ease) forwards;
+}
+@keyframes lyrics-unblur {
+  to {
+    background: rgba(0, 0, 0, 0);
+    backdrop-filter: blur(0) saturate(1);
+    -webkit-backdrop-filter: blur(0) saturate(1);
+  }
+}
+.lyrics-overlay.closing .lyrics-cols {
+  animation: lyrics-fall calc(0.32s * var(--anim-mult, 1)) var(--ease) forwards;
+}
+@keyframes lyrics-fall {
+  to {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+}
+.lyrics-overlay.closing .lyrics-art {
+  animation: lyrics-art-out calc(0.3s * var(--anim-mult, 1)) var(--ease) forwards;
+}
+@keyframes lyrics-art-out {
+  to {
+    opacity: 0;
+    transform: scale(0.9);
+    filter: blur(16px);
+  }
+}
+.lyrics-overlay.closing .lyrics-track {
+  animation: lyrics-track-out calc(0.24s * var(--anim-mult, 1)) var(--ease) forwards;
+}
+@keyframes lyrics-track-out {
+  to {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+.lyrics-overlay.closing .lyrics-line {
+  animation: lyrics-line-out calc(0.24s * var(--anim-mult, 1)) calc(var(--d, 0) * calc(60ms * var(--anim-mult, 1))) var(--ease) forwards;
+}
+@keyframes lyrics-line-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.lyrics-overlay.closing .lyrics-empty {
+  animation: lyrics-line-out calc(0.24s * var(--anim-mult, 1)) var(--ease) forwards;
+}
+.lyrics-overlay.closing .lyrics-close {
+  animation: lyrics-close-out calc(0.2s * var(--anim-mult, 1)) var(--ease) forwards;
+}
+@keyframes lyrics-close-out {
+  to {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+.lyrics-right {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+}
+.lyrics-art {
+  width: 100%;
+  max-width: 380px;
+  aspect-ratio: 1;
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55);
+  background: var(--panel-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--faint);
+  /* обложка «проявляется» из размытия */
+  animation: lyrics-art-in calc(0.65s * var(--anim-mult, 1)) calc(0.12s * var(--anim-mult, 1)) backwards var(--ease);
+}
+@keyframes lyrics-art-in {
+  from {
+    opacity: 0;
+    transform: scale(0.86) translateY(18px);
+    filter: blur(18px);
+  }
+}
+.lyrics-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.lyrics-art .material-symbols-outlined {
+  font-size: 64px;
+}
+@media (max-width: 860px) {
+  .lyrics-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lyrics-right {
+    display: none;
+  }
+}
+
+/* ═══════════ мини-плеер (квадратное окно) ═══════════
+   Вызывается вручную (пункт меню трея / кнопка в плеере).
+   Вид: обложка на весь фон, снизу название и затемнённый исполнитель,
+   снизу справа кнопка паузы; при смене трека затемнение glow-переходит. */
+html.mini-mode,
+html.mini-mode body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+}
+.mini {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  /* тянуть окно можно за фон; кнопки — нет */
+  -webkit-app-region: drag;
+}
+.mini button,
+.mini .mini-meta {
+  -webkit-app-region: no-drag;
+}
+.mini-bg {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(150deg, var(--panel-2), var(--panel-3));
+  color: var(--muted);
+}
+.mini-bg img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mini-bg .material-symbols-outlined {
+  font-size: 96px;
+  opacity: 0.6;
+}
+/* нижнее затемнение: без него текст на светлой обложке не читается */
+.mini-scrim {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 58%;
+  pointer-events: none;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.55) 42%, rgba(0, 0, 0, 0) 100%);
+}
+/* glow-переход при появлении данных о новом треке */
+.mini-scrim.glow {
+  animation: miniGlow 0.7s ease;
+}
+@keyframes miniGlow {
+  0% {
+    opacity: 0.15;
+    filter: drop-shadow(0 0 18px rgba(120, 190, 255, 0.9));
+  }
+  45% {
+    opacity: 1;
+    filter: drop-shadow(0 0 10px rgba(160, 220, 255, 0.55));
+  }
+  100% {
+    opacity: 1;
+    filter: none;
+  }
+}
+.mini-meta {
+  position: absolute;
+  left: 16px;
+  right: 74px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+.mini-meta b,
+.mini-meta span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
+}
+.mini-meta b {
+  font-size: 16px;
+  font-weight: 800;
+  color: #fff;
+}
+.mini-meta span {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.66); /* исполнитель чуть затемнён */
+}
+.mini-meta span.idle {
+  color: rgba(255, 255, 255, 0.45);
+}
+.mini-controls {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+}
+.mini-controls .mini-play {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.mini-controls .mini-play:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+.mini-expand {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.35);
+  color: rgba(255, 255, 255, 0.85);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+.mini:hover .mini-expand {
+  opacity: 1;
+}
+.mini-expand .material-symbols-outlined {
+  font-size: 18px;
+}
+
+/* ═══════════ гостевой режим: сервисы без входа ═══════════
+   «Пропустить вход через ТГ-бота» в настройках: музыкальные сервисы
+   затемнены, при наведении показывается надпись «Недоступно без входа». */
+.src-row.locked {
+  position: relative;
+  opacity: 0.45;
+  filter: grayscale(0.7);
+  cursor: not-allowed;
+}
+.src-row.locked .switch {
+  pointer-events: none;
+}
+.src-row.locked::after {
+  content: attr(data-locked);
+  position: absolute;
+  right: 54px;
+  top: 50%;
+  transform: translateY(-50%) translateY(4px);
+  background: rgba(0, 0, 0, 0.85);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+  z-index: 5;
+}
+.src-row.locked:hover::after {
+  opacity: 1;
+  transform: translateY(-50%) translateY(0);
+}
+
+/* ═══════════ зима: падающие снежинки ═══════════
+   Слой создаёт src/js/winter.js (spawnSnow) поверх интерфейса,
+   включая плеер; pointer-events:none — ничего не перехватывает. */
+.snow {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  /* выше всех окон интерфейса (включая онбординг и меню) — снег идёт
+     поверх всего, но ничего не перехватывает */
+  z-index: 450;
+}
+.snow i {
+  position: absolute;
+  top: 0;
+  border-radius: 50%;
+  background: #fff;
+  opacity: var(--o, 0.6);
+  animation-name: snowFall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+@keyframes snowFall {
+  0% {
+    transform: translate3d(0, -6vh, 0);
+    opacity: 0;
+  }
+  12% {
+    opacity: var(--o, 0.6);
+  }
+  50% {
+    transform: translate3d(var(--dx, 20px), 50vh, 0);
+  }
+  88% {
+    opacity: var(--o, 0.6);
+  }
+  100% {
+    transform: translate3d(calc(var(--dx, 20px) * -0.6), 112vh, 0);
+    opacity: 0;
+  }
+}
+
+/* ═══════════ лёд на паузе ═══════════
+   Если трек стоит на паузе ~минуту (см. wireFrost в winter.js), вокруг
+   рамки окна плавно намерезает лёд (~14 с); запуск воспроизведения
+   снимает класс — лёд тает за ~1.6 с. */
+html::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 35;
+  opacity: 0;
+  border: 2px solid rgba(190, 232, 255, 0.55);
+  box-shadow:
+    inset 0 0 34px rgba(158, 214, 255, 0.4),
+    inset 0 0 8px rgba(235, 248, 255, 0.65);
+  transition: opacity 1.6s ease;
+}
+html.frost-on::after {
+  opacity: 1;
+  transition: opacity 14s linear; /* постепенно намерзает */
+}
+
+/* зимний декор выключаем, если система просит меньше анимаций */
+@media (prefers-reduced-motion: reduce) {
+  .snow {
+    display: none;
+  }
+}

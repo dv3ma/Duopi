@@ -1,0 +1,46 @@
+# Сборка macOS-дистрибутивов duopi на бесплатном мак-раннере GitHub.
+#
+# Запуск: вкладка Actions → "macOS build" → Run workflow (или push тега).
+# Результат: .app (zip) и .dmg в артефактах Run'а.
+#
+# Подпись кода не выполняется (сертификата нет) — Gatekeeper покажет
+# предупреждение, как и при сборке вручную.
+name: macOS build
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-mac:
+    runs-on: macos-latest
+    env:
+      # не искать сертификат подписи — сборка без подписи
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build .app / .dmg / .zip
+        run: npx electron-builder --mac --publish never
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: duopi-mac
+          path: |
+            dist/*.dmg
+            dist/*.zip
+            dist/*.blockmap
+          if-no-files-found: error

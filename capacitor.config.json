@@ -1,0 +1,21 @@
+{
+  "appId": "ru.duopi.app",
+  "appName": "Duopi",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  },
+  "android": {
+    "backgroundColor": "#05050a",
+    "allowMixedContent": true
+  },
+  "ios": {
+    "backgroundColor": "#05050a"
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}

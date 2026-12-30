@@ -1,0 +1,1872 @@
+/* ═══════════════════════════════════════════════════════════
+   duopi — мобильная раскладка (нативное приложение, html.bridge).
+
+   Своя, «spotify-подобная», но не копия: нижняя панель вкладок,
+   плавающий плеер-карточка с двумя строками (трек сверху,
+   управление снизу), полноэкранное окно трека по тапу,
+   крупные тач-цели и аккуратные карточки настроек.
+
+   Здесь только особенности телефона и тач-управление;
+   десктоп (Electron, src/index.html) этих правил не видит,
+   потому что класс .bridge ставит только bridge.js.
+   ═══════════════════════════════════════════════════════════ */
+
+/* ───── тач-листание: не даём скроллу «уезжать» за край ───── */
+.viewport,
+.ob,
+.queue-body,
+.side-history {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+.ob {
+  touch-action: pan-y;
+}
+button,
+.nav-item,
+.ob-btn,
+.ob-choice,
+.ob-toggle,
+.card,
+.list-item {
+  touch-action: manipulation;
+}
+
+/* на тач-экране нет наведения и нет клавиатуры — рамка фокуса
+   при тапе выглядит как синяя вспышка, убираем её */
+html.bridge :focus {
+  outline: none;
+}
+
+/* ═══════════ общий каркас: одна колонка, панель вкладок снизу ═══════════ */
+
+/* фон спокойный: аврора приглушена и уходит под виньетку,
+   иначе заливает контент и «съедает» контраст текста */
+html.bridge .aurora {
+  opacity: 0.5;
+  display: none;
+}
+html.bridge .aurora::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: none;
+}
+/* панели поверх фона — плотное стекло, а не прозрачность */
+html.bridge .set-card,
+html.bridge .list-item,
+html.bridge .settings-tabs,
+html.bridge .msearch {
+  background: var(--glass-2);
+}
+
+html.bridge .shell {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr auto auto;
+}
+html.bridge .shell.no-player {
+  grid-template-rows: 1fr 0 auto;
+}
+html.bridge .shell.side-right,
+html.bridge .shell.side-right.collapsed {
+  grid-template-columns: 1fr;
+}
+html.bridge .shell.side-right .sidebar {
+  grid-column: 1;
+  border-left: 0;
+}
+html.bridge .shell.side-right .main {
+  grid-column: 1;
+}
+html.bridge .main {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+}
+html.bridge .side-resize {
+  display: none;
+}
+
+/* ═══════════ нижняя панель вкладок ═══════════ */
+html.bridge .sidebar {
+  grid-column: 1;
+  grid-row: 3;
+  width: 100%; /* на десктопе ширина берётся из --sidebar-w,
+                  здесь панель занимает всю ширину экрана */
+  flex-direction: row;
+  align-items: stretch;
+  gap: 2px;
+  padding: 7px 10px calc(7px + env(safe-area-inset-bottom));
+  border-right: 0;
+  border-top: 1px solid var(--border);
+  /* без backdrop-filter: нижняя панель всегда над контентом,
+     живое размытие пересчитывается на каждый кадр скролла */
+  background: var(--bg-2);
+  overflow: visible;
+  z-index: 30;
+}
+html.bridge #nav {
+  width: 100%;
+  gap: 4px;
+}
+/* кнопка вкладки тянется под доступное место — подпись не обрезается */
+html.bridge .nav-item {
+  flex: 1 1 0;
+  min-width: 0;
+}
+html.bridge .sidebar .brand,
+html.bridge .sidebar .side-block,
+html.bridge .sidebar .side-resize,
+html.bridge .sidebar .side-collapse,
+html.bridge .sidebar .side-foot {
+  display: none;
+}
+html.bridge .nav {
+  flex-direction: row;
+  flex: 1;
+  gap: 4px;
+  justify-content: space-around;
+  align-items: stretch;
+}
+html.bridge .nav-item {
+  flex-direction: column;
+  gap: 3px;
+  justify-content: center;
+  align-items: center;
+  flex: 1 1 0;
+  min-width: 0; /* 5 вкладок должны делить панель целиком, без переполнения */
+  min-height: 56px;
+  padding: 8px 6px 6px;
+  border-radius: 16px;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  letter-spacing: 0.01em;
+  color: var(--muted);
+}
+html.bridge .nav-item .material-symbols-outlined {
+  font-size: 25px;
+}
+html.bridge .nav-item::before {
+  display: none;
+}
+html.bridge .nav-item:active {
+  transform: scale(0.94);
+}
+html.bridge .nav-item.active {
+  background: rgba(var(--accent-rgb), 0.15);
+  color: var(--text);
+}
+html.bridge .nav-item.active .material-symbols-outlined {
+  color: var(--accent);
+  font-variation-settings: 'FILL' 1;
+}
+
+/* ═══════════ шапка: название + поиск ═══════════ */
+html.bridge .topbar {
+  justify-content: space-between;
+  padding: 0 12px 0 16px;
+  background: rgba(6, 6, 10, 0.72);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  border-bottom: 1px solid var(--border);
+  -webkit-app-region: no-drag;
+}
+html.bridge .topbar .drag,
+html.bridge .topbar .searchbox,
+html.bridge .topbar .wcontrols {
+  display: none;
+}
+html.bridge .topbar .top-actions {
+  display: flex;
+  gap: 4px;
+}
+/* настройки — отдельная вкладка внизу, дубль в шапке не нужен */
+html.bridge #btn-settings {
+  display: none;
+}
+html.bridge .topbar::before {
+  content: 'duopi';
+  font-weight: 800;
+  font-size: 17px;
+  letter-spacing: -0.03em;
+  background: var(--accent);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+/* кнопка поиска есть только на телефоне */
+.m-only {
+  display: none;
+}
+html.bridge .m-only {
+  display: inline-flex;
+}
+/* крупная стеклянная пилюля — поиск должен быть заметен */
+html.bridge #btn-search {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+html.bridge #btn-search .material-symbols-outlined {
+  font-size: 22px;
+}
+html.bridge #btn-search:active {
+  transform: scale(0.92);
+}
+
+/* ═══════════ плеер: плавающая карточка, две строки ═══════════
+   строка 1 — название и исполнитель по центру;
+   строка 2 — листание, стоп/пуск, текст песни. */
+html.bridge .player {
+  grid-column: 1;
+  grid-row: 2;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  margin: 0 10px 7px;
+  padding: 14px 14px 13px;
+  min-height: 0;
+  border-radius: 22px;
+  border: 1px solid rgba(var(--accent-rgb), 0.26);
+  background: var(--glass-2);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  overflow: hidden;
+  z-index: 20;
+}
+/* «ручка» шторки сверху — читается как «потяни вверх» */
+html.bridge .player::before {
+  content: '';
+  position: absolute;
+  top: 7px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 38px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+}
+html.bridge .player[hidden] {
+  display: none;
+}
+/* ── бар: слева текст (2/3), справа обложка (1/3), без кнопок ──
+   пауза/листание/текст песни убраны по запросу: весь бар — тап
+   для открытия полного плеера */
+html.bridge .pl-center,
+html.bridge .pl-right,
+html.bridge .pl-seek,
+html.bridge .pl-vol,
+html.bridge #pl-mute,
+html.bridge #pl-shuffle,
+html.bridge #pl-repeat,
+html.bridge #pl-queue,
+html.bridge .pl-source {
+  display: none;
+}
+
+html.bridge .pl-left {
+  display: flex;
+  flex-direction: row-reverse; /* обложка справа, текст левее её */
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+}
+html.bridge .pl-left #pl-fav {
+  display: none;
+}
+html.bridge .pl-left .pl-art-wrap {
+  display: block;
+  flex: none;
+  width: 33%; /* ровно треть бара — обложка */
+  max-width: 96px;
+  aspect-ratio: 1;
+}
+html.bridge .pl-left .pl-art {
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+}
+html.bridge .pl-left .pl-art-wrap .eq {
+  right: 6px;
+  bottom: 6px;
+}
+html.bridge .pl-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+}
+html.bridge .pl-title {
+  font-size: 15px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  text-align: left;
+}
+html.bridge .pl-sub {
+  justify-content: flex-start;
+  font-size: 12.5px;
+}
+html.bridge #pl-sub {
+  text-align: left;
+  margin: 0;
+}
+
+/* ═══════════ содержимое: воздух и крупные тач-цели ═══════════ */
+html.bridge .viewport {
+  padding: 18px 16px 34px;
+}
+html.bridge .page-head {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+html.bridge .page-title {
+  font-size: 27px;
+}
+html.bridge .page-sub {
+  font-size: 13.5px;
+}
+html.bridge .greeting {
+  font-size: 27px;
+  line-height: 1.2;
+}
+html.bridge .head-actions {
+  flex-wrap: wrap;
+}
+html.bridge .head-actions .btn {
+  min-height: 42px;
+}
+
+/* стрелки листания карусели — hover-элемент, на тач-экране не нужны:
+   ряды листаются пальцем */
+html.bridge .row-nav {
+  display: none;
+}
+
+/* герой-микс: главный элемент экрана — крупная стеклянная карточка */
+html.bridge .viewport {
+  display: flex;
+  flex-direction: column;
+}
+/* flex-колонка: колонка не должна растягиваться по min-content детей */
+html.bridge .view {
+  width: 100%;
+  min-width: 0;
+}
+html.bridge .mix-hero {
+  flex: 1 0 auto;
+  min-height: 380px;
+  border-radius: 28px;
+  margin-bottom: 18px;
+  border: 1px solid rgba(var(--accent-rgb), 0.3);
+  background: var(--panel);
+  box-shadow: 0 26px 60px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+html.bridge .hero-content {
+  gap: 20px;
+  padding: 32px 20px;
+}
+/* заголовок — над кнопкой, а не под ней */
+html.bridge .mix-text {
+  order: -1;
+}
+html.bridge .mix-text b {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+html.bridge .mix-text div {
+  font-size: 14px;
+  line-height: 1.45;
+  margin-top: 7px;
+  color: rgba(255, 255, 255, 0.72);
+}
+html.bridge .mix-play {
+  width: 60px;
+  height: 60px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  justify-content: center;
+  font-size: 0;
+  box-shadow: none;
+}
+html.bridge .mix-play .material-symbols-outlined {
+  font-size: 30px;
+}
+html.bridge .mix-play:active {
+  transform: scale(0.97);
+}
+/* блок «играет сейчас» обязан сжиматься внутри карточки:
+   иначе nowrap-название уходит за край экрана */
+html.bridge .hero-content,
+html.bridge .hero-now,
+html.bridge .hero-meta {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+html.bridge .hero-meta b,
+html.bridge .hero-meta span {
+  max-width: 100%;
+}
+html.bridge .hero-art {
+  width: 124px;
+  height: 124px;
+  border-radius: 18px;
+}
+/* «Обновить» — круглая иконка, текст под ней не нужен */
+html.bridge #home-refresh {
+  width: 46px;
+  height: 46px;
+  min-height: 46px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 0;
+  gap: 0;
+}
+html.bridge #home-refresh .material-symbols-outlined {
+  font-size: 22px;
+}
+html.bridge .hero-art {
+  width: 148px;
+  height: 148px;
+  border-radius: 22px;
+}
+html.bridge .hero-now .hero-meta b {
+  font-size: 17px;
+}
+
+html.bridge .section {
+  margin-bottom: 30px;
+}
+html.bridge .section-head {
+  margin-bottom: 13px;
+  gap: 9px;
+}
+html.bridge .section-title {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+html.bridge .section-head .material-symbols-outlined {
+  font-size: 22px;
+}
+html.bridge .section-more {
+  font-size: 13px;
+}
+
+html.bridge .row {
+  gap: 14px;
+  padding: 4px 4px 14px;
+  scroll-snap-type: x mandatory;
+}
+
+/* карточки: крупные, стеклянные, с обложкой во всю ширину */
+html.bridge .card {
+  width: 168px;
+  padding: 11px;
+  border-radius: 20px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.22);
+}
+html.bridge .card:active {
+  transform: scale(0.97);
+}
+html.bridge .card-art {
+  border-radius: 14px;
+  margin-bottom: 11px;
+}
+/* на тач-экране hover нет: кнопка play видна всегда */
+html.bridge .card-play {
+  opacity: 1;
+  transform: none;
+  width: 40px;
+  height: 40px;
+  right: 8px;
+  bottom: 8px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+html.bridge .card-badge {
+  display: none;
+}
+html.bridge .card-title {
+  font-size: 14.5px;
+  font-weight: 700;
+}
+html.bridge .card-sub {
+  font-size: 13px;
+}
+html.bridge .grid {
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+}
+html.bridge .grid .card {
+  width: auto;
+}
+
+/* строки списков: крупная обложка, чёткий текст */
+html.bridge .list {
+  gap: 9px;
+}
+html.bridge .list-item {
+  grid-template-columns: 52px 1fr auto auto;
+  gap: 13px;
+  padding: 10px 11px;
+  min-height: 72px;
+  border-radius: 16px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+html.bridge .list-item:active {
+  background: var(--panel-2);
+}
+html.bridge .list-item.playing {
+  background: rgba(var(--accent-rgb), 0.2);
+  border-color: rgba(var(--accent-rgb), 0.4);
+}
+html.bridge .list-art {
+  width: 52px;
+  height: 52px;
+  border-radius: 13px;
+}
+/* на телефоне обложка не «наводится» — включение идёт по тапу на строку */
+html.bridge .art-play {
+  display: none;
+}
+/* …кроме трека, который играет: на его обложке всегда видна пауза,
+   чтобы было видно, какой трек включён (в избранном, поиске, с устройства) */
+html.bridge .list-item.playing .art-play {
+  display: flex;
+  opacity: 1;
+  background: rgba(6, 6, 14, 0.45);
+}
+html.bridge .list-item.playing .art-play .material-symbols-outlined {
+  font-size: 22px;
+}
+html.bridge .list-title {
+  font-size: 15px;
+  font-weight: 700;
+}
+html.bridge .list-sub {
+  font-size: 13px;
+}
+/* кнопки строки тоже не спрятаны за hover */
+html.bridge .list-actions {
+  opacity: 1;
+  gap: 0;
+}
+html.bridge .list-actions .icon-btn {
+  width: 38px;
+  height: 38px;
+}
+/* «открыть снаружи» на телефоне не нужно — освобождаем место под название */
+html.bridge .list-actions [data-open] {
+  display: none;
+}
+html.bridge .list-title,
+html.bridge .list-sub {
+  max-width: 100%;
+}
+
+html.bridge .empty {
+  padding: 52px 20px;
+}
+html.bridge .empty .material-symbols-outlined {
+  font-size: 60px;
+}
+html.bridge .empty h3 {
+  font-size: 18px;
+}
+
+/* ═══════════ кнопки и иконки ═══════════ */
+html.bridge .btn {
+  min-height: 44px;
+  padding: 11px 18px;
+  border-radius: 14px;
+  font-size: 14px;
+}
+/* иконки в текстовых кнопках — только на десктопе: на телефоне
+   у кнопок остаётся подпись. Режим «только иконки» (.icon-only)
+   включает их обратно, как и на компьютере */
+html.bridge:not(.icon-only) .btn .material-symbols-outlined {
+  display: none;
+}
+html.bridge .btn-lg {
+  min-height: 50px;
+  padding: 13px 22px;
+}
+html.bridge .icon-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+}
+html.bridge .icon-btn:active {
+  transform: scale(0.9);
+  background: var(--hover);
+}
+
+/* поиск-пилюля внутри вкладки «Поиск» */
+.msearch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 52px;
+  padding: 0 8px 0 17px;
+  margin-bottom: 16px;
+  border-radius: 999px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.16);
+  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+.msearch:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.16);
+}
+.msearch > .material-symbols-outlined {
+  color: var(--muted);
+  font-size: 21px;
+}
+.msearch input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  outline: none;
+  color: var(--text);
+  font-size: 16px; /* 16px — WebView не зумит поле при фокусе */
+}
+.msearch input::-webkit-search-cancel-button {
+  display: none;
+}
+.msearch .clear {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.msearch .clear:active {
+  background: var(--hover);
+  color: var(--text);
+}
+.msearch .clear[hidden] {
+  display: none;
+}
+
+/* горизонтальные полосы-сегменты (источники поиска) */
+html.bridge .seg {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+html.bridge .seg::-webkit-scrollbar {
+  display: none;
+}
+html.bridge .seg button {
+  flex: none;
+  min-height: 40px;
+}
+
+/* кнопка «назад» на экране поиска */
+html.bridge .page-back {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--text);
+  margin-right: 4px;
+}
+html.bridge .page-back:active {
+  transform: scale(0.92);
+}
+
+/* ═══════════ настройки ═══════════ */
+html.bridge .settings {
+  gap: 16px;
+}
+/* вкладки-пилюли: листаются пальцем и «прилипают» под шапкой */
+html.bridge .settings-tabs {
+  position: sticky;
+  top: 6px;
+  z-index: 8;
+  width: 100%;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding: 5px;
+  border-radius: 16px;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.3);
+}
+html.bridge .settings-tabs::-webkit-scrollbar {
+  display: none;
+}
+html.bridge .settings-tab {
+  flex: none;
+  min-height: 46px;
+  padding: 11px 16px;
+  border-radius: 13px;
+  font-size: 14px;
+  font-weight: 600;
+}
+html.bridge .settings-tab .material-symbols-outlined {
+  font-size: 19px;
+}
+html.bridge .settings-tab.on {
+  background: var(--panel-3);
+  color: var(--text);
+  box-shadow: none;
+}
+html.bridge .settings-tab.on .material-symbols-outlined {
+  font-variation-settings: 'FILL' 1;
+}
+
+html.bridge .set-card {
+  border-radius: 22px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22);
+}
+html.bridge .set-head {
+  padding: 18px 18px 6px;
+  gap: 12px;
+}
+html.bridge .set-head .material-symbols-outlined {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 12px;
+  background: rgba(var(--accent-rgb), 0.15);
+  color: var(--accent);
+  font-size: 20px;
+}
+html.bridge .set-head h3 {
+  font-size: 16.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+html.bridge .set-desc {
+  padding: 0 18px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+html.bridge .set-body {
+  padding: 8px 18px 18px;
+  gap: 0;
+}
+/* строки-пункты: крупные, с разделителем — как в системных настройках */
+html.bridge .set-row {
+  min-height: 60px;
+  padding: 13px 0;
+  gap: 16px;
+  align-items: center;
+}
+html.bridge .set-row + .set-row {
+  border-top: 1px solid var(--border);
+}
+html.bridge .set-row .label {
+  font-size: 15px;
+  font-weight: 600;
+}
+html.bridge .set-row .hint {
+  font-size: 13px;
+  margin-top: 3px;
+  line-height: 1.4;
+}
+html.bridge .set-row .btn {
+  min-height: 44px;
+  padding: 0 16px;
+}
+
+/* переключатель крупнее под палец */
+html.bridge .switch {
+  width: 52px;
+  height: 31px;
+}
+html.bridge .switch::after {
+  width: 25px;
+  height: 25px;
+}
+html.bridge .switch.on::after {
+  transform: translateX(21px);
+}
+
+html.bridge .theme-cards {
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+html.bridge .theme-card {
+  padding: 10px;
+  border-radius: 15px;
+}
+html.bridge .theme-preview {
+  height: 54px;
+}
+html.bridge .swatches {
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 12px;
+}
+html.bridge .swatch {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+html.bridge .lang-cards {
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+html.bridge .lang-card {
+  padding: 14px;
+  border-radius: 15px;
+  min-height: 54px;
+}
+html.bridge .profile-row {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+html.bridge .side-title {
+  font-size: 11.5px;
+}
+
+/* ═══════════ очередь — нижняя шторка ═══════════ */
+html.bridge .queue-panel {
+  top: auto;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  max-width: 100%;
+  height: min(74vh, 660px);
+  border-left: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 26px 26px 0 0;
+  background: var(--bg-2);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transform: translateY(105%);
+  box-shadow: 0 -24px 60px rgba(0, 0, 0, 0.5);
+  z-index: 150;
+}
+html.bridge .queue-panel.open {
+  transform: translateY(0);
+}
+html.bridge .queue-panel::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 44px;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--border-strong);
+}
+html.bridge .queue-head {
+  padding-top: 22px;
+}
+
+/* ═══════════ производительность: убираем «тяжёлое стекло» ═══════════
+   backdrop-filter на закреплённых панелях пересчитывается на каждый
+   кадр прокрутки — на телефоне это главная причина фризов. Стекло
+   оставляем, но лёгкое: плотная заливка вместо живого размытия. */
+html.bridge .topbar,
+html.bridge .player,
+html.bridge .sidebar,
+html.bridge .queue-panel,
+html.bridge .side-menu,
+html.bridge .lyrics-overlay {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+/* анимация живого размытия при открытии текстов — лишний кадровый пересчёт */
+html.bridge .lyrics-overlay {
+  animation: none;
+}
+
+/* фоновые «пятна»: размытие 90px по 4 слоям + непрерывная
+   анимация transform — дорогая комбинация на телефоне */
+html.bridge .blob {
+  filter: blur(48px);
+  opacity: 0.42;
+  animation-duration: calc(60s * var(--anim-mult, 1));
+}
+html.bridge .aurora {
+  background: none;
+  display: none;
+}
+
+/* тосты непрозрачны — размытие фона не нужно */
+html.bridge .toast {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* появление списков: длинная цепочка задержек на большом списке
+   даёт ощутимую задержку первого кадра — ограничиваем */
+html.bridge .stagger > * {
+  animation-duration: calc(0.35s * var(--anim-mult, 1));
+}
+html.bridge .stagger > *:nth-child(n + 9) {
+  animation: none;
+}
+
+/* анимации transform трогаем только compositor-слоем */
+html.bridge .list-item,
+html.bridge .nav-item,
+html.bridge .card {
+  will-change: auto;
+}
+
+/* ═══════════ полноэкранное окно трека (тап по плееру) ═══════════ */
+.np {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  opacity: 0;
+  transform: translateY(calc(100% + var(--dy, 0px)));
+  transition: transform calc(0.42s * var(--anim-mult, 1)) var(--ease-out), opacity calc(0.3s * var(--anim-mult, 1)) var(--ease);
+  background: var(--bg);
+  overflow: hidden;
+}
+.np.open {
+  opacity: 1;
+  transform: translateY(var(--dy, 0px));
+}
+.np.dragging {
+  transition: none;
+}
+.np[hidden] {
+  display: none;
+}
+
+/* размытая обложка на фоне */
+.np-bg {
+  position: absolute;
+  inset: -12%;
+  background-size: cover;
+  background-position: center;
+  filter: blur(60px) saturate(150%);
+  opacity: 0;
+  transition: opacity calc(0.5s * var(--anim-mult, 1)) var(--ease);
+  pointer-events: none;
+}
+.np-bg.on {
+  opacity: 0.4;
+}
+.np::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 5, 9, 0.55);
+  pointer-events: none;
+}
+
+.np-inner {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: max(10px, env(safe-area-inset-top)) 20px calc(22px + env(safe-area-inset-bottom));
+}
+
+.np-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: none;
+}
+.np-head .icon-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  color: var(--text);
+}
+.np-kicker {
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* большое превью песни — строго квадратное */
+.np-art {
+  flex: none;
+  margin: 16px auto;
+  width: min(76vw, 330px);
+  aspect-ratio: 1;
+  max-height: 44vh;
+  border-radius: 24px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: rgba(var(--accent-rgb), 0.2);
+  border: 1px solid var(--border);
+  box-shadow: 0 34px 70px rgba(0, 0, 0, 0.55);
+  color: var(--muted);
+}
+.np-art .material-symbols-outlined {
+  font-size: 76px;
+  opacity: 0.5;
+}
+.np-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  animation: art-in calc(0.4s * var(--anim-mult, 1)) var(--ease-out);
+}
+
+/* название и испполнитель */
+.np-meta {
+  flex: none;
+  text-align: center;
+  margin-bottom: 16px;
+}
+.np-title {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.np-sub {
+  margin-top: 5px;
+  font-size: 14.5px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* бар прогресса */
+.np-seek {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 14px;
+}
+.np-seek .range {
+  width: 100%;
+  height: 6px;
+  flex: none;
+}
+.np-seek .range:hover {
+  height: 6px;
+}
+.np-times {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* управление: текст песни · листание · стоп/пуск · лайк */
+.np-controls {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.np-controls .icon-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  color: var(--text);
+}
+.np-controls .icon-btn .material-symbols-outlined {
+  font-size: 25px;
+}
+.np-controls .icon-btn:active {
+  transform: scale(0.9);
+}
+.np-controls #np-fav.on {
+  color: var(--accent);
+}
+.np-controls #np-fav.on .material-symbols-outlined {
+  font-variation-settings: 'FILL' 1;
+}
+
+/* второй ряд: важные действия — только иконки, без текста */
+.np-tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.np-tools .icon-btn {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  color: var(--muted);
+}
+.np-tools .icon-btn .material-symbols-outlined {
+  font-size: 23px;
+}
+.np-tools .icon-btn:active {
+  transform: scale(0.9);
+}
+.np-tools .icon-btn.on {
+  color: var(--accent);
+}
+.np-tools .icon-btn.on .material-symbols-outlined {
+  font-variation-settings: 'FILL' 1;
+}
+.np-tools #np-shuffle.on,
+.np-tools #np-repeat.on {
+  color: var(--accent);
+}
+.np-tools #np-shuffle.on .material-symbols-outlined,
+.np-tools #np-repeat.on .material-symbols-outlined {
+  font-variation-settings: 'FILL' 1;
+}
+.np-controls #np-shuffle.on,
+.np-controls #np-repeat.on {
+  color: var(--accent);
+}
+.np-controls #np-shuffle.on .material-symbols-outlined,
+.np-controls #np-repeat.on .material-symbols-outlined {
+  font-variation-settings: 'FILL' 1;
+}
+.np-play {
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  box-shadow: none;
+  transition: transform calc(0.2s * var(--anim-mult, 1)) var(--ease-out);
+}
+.np-play:active {
+  transform: scale(0.93);
+}
+.np-play .material-symbols-outlined {
+  font-size: 34px;
+}
+
+/* телефон: управление прижато к низу, воздух уходит к превью */
+html.bridge .np-controls {
+  margin-top: auto;
+  padding-bottom: 4px;
+}
+html.bridge .np-seek {
+  margin-bottom: 18px;
+}
+
+@media (max-height: 640px) {
+  .np-art {
+    width: min(62vw, 240px);
+    margin: 12px auto;
+  }
+  .np-title {
+    font-size: 19px;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   ДИЗАЙН-СИСТЕМА ТЕЛЕФОНА · v2
+   Правила ниже — итоговые: они перекрывают всё, что было выше.
+   Идея: спокойный почти-чёрный фон, ОДИН акцент (градиент только
+   у главных действий), стекло без живого размытия (производи-
+   тельность), типографика с плотным кернингом и ритм отступов 4px.
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ── 1. Атмосфера: убираем «пятна», аврора тихая, виньетка глубже ── */
+html.bridge .blob {
+  display: none; /* анимированный blur(90px) — главный расход кадров */
+}
+html.bridge .aurora {
+  opacity: 0.32;
+  display: none;
+}
+html.bridge .aurora::after {
+  background: none;
+}
+
+/* ── 2. Ритм и типографика ── */
+html.bridge .viewport {
+  padding: 16px 16px 30px;
+}
+html.bridge .page-head {
+  margin-bottom: 16px;
+  gap: 12px;
+}
+html.bridge .greeting,
+html.bridge .page-title {
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.16;
+}
+html.bridge .page-sub {
+  font-size: 13.5px;
+  line-height: 1.45;
+  margin-top: 3px;
+}
+html.bridge .head-actions .btn {
+  min-height: 42px;
+}
+
+/* ── 3. Шапка: плотная плашка, без backdrop-filter ── */
+html.bridge .topbar {
+  height: 54px;
+  padding: 0 12px 0 16px;
+  background: var(--bg-2);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html.bridge .topbar::before {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+html.bridge #btn-search {
+  width: 40px;
+  height: 40px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+/* ── 4. Нижние вкладки: колонка, тихий активный пункт ── */
+html.bridge .sidebar {
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+  background: var(--bg-2);
+  border-top: 1px solid var(--border);
+}
+html.bridge .nav-item {
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 2px;
+  border-radius: 14px;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  color: var(--muted);
+}
+html.bridge .nav-item .material-symbols-outlined {
+  font-size: 23px;
+}
+html.bridge .nav-item.active {
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--text);
+}
+html.bridge .nav-item.active .material-symbols-outlined {
+  color: var(--accent);
+}
+
+/* ── 5. Герой-микс: главный объект экрана ── */
+html.bridge .mix-hero {
+  min-height: 320px;
+  margin-bottom: 16px;
+  border-radius: 24px;
+  border: 1px solid rgba(var(--accent-rgb), 0.2);
+  background: var(--panel);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.38);
+}
+/* канвас-волна видна и на телефоне (анимация как на десктопе),
+   «играет сейчас» в герое остаётся скрытым — место занимает бар */
+html.bridge .hero-now {
+  display: none;
+}
+html.bridge .hero-content {
+  gap: 18px;
+  padding: 30px 20px;
+}
+html.bridge .mix-text b {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+}
+html.bridge .mix-text div {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+html.bridge .mix-play {
+  min-height: 54px;
+  padding: 15px 28px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  box-shadow: none;
+}
+html.bridge .mix-play .material-symbols-outlined {
+  font-size: 24px;
+}
+html.bridge #home-refresh {
+  width: 42px;
+  height: 42px;
+  min-height: 42px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 0;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+html.bridge #home-refresh .material-symbols-outlined {
+  font-size: 21px;
+}
+
+/* ── 6. Плеер: плотное стекло, без «ручки» ── */
+html.bridge .player {
+  margin: 0 12px 8px;
+  padding: 12px 14px;
+  min-height: 90px;
+  gap: 6px;
+  border-radius: 20px;
+  background: var(--glass-2);
+  border: 1px solid var(--border);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
+}
+html.bridge .player::before {
+  display: none;
+}
+html.bridge .pl-title {
+  font-size: 15px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+html.bridge .pl-sub {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+html.bridge .pl-controls {
+  gap: 20px;
+}
+html.bridge .pl-controls .icon-btn {
+  color: var(--muted);
+}
+html.bridge .pl-play {
+  width: 46px;
+  height: 46px;
+  box-shadow: none;
+}
+
+/* ── 7. Полноэкранное окно трека ── */
+html.bridge .np {
+  background: var(--bg);
+}
+html.bridge .np-art {
+  width: min(82vw, 340px);
+  max-height: 48vh;
+  border-radius: 22px;
+  border: 1px solid var(--border);
+  box-shadow: 0 26px 60px rgba(0, 0, 0, 0.5);
+}
+html.bridge .np-title {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+html.bridge .np-sub {
+  font-size: 14px;
+  color: var(--muted);
+}
+html.bridge .np-kicker {
+  color: var(--muted);
+}
+html.bridge .np-controls .icon-btn {
+  color: var(--muted);
+}
+html.bridge .np-controls #np-fav.on {
+  color: var(--accent);
+}
+html.bridge .np-bg {
+  filter: blur(40px) saturate(140%);
+}
+
+/* ── 8. Списки: строки без «карточек», акцент только у играющего ── */
+html.bridge .list-item {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 16px;
+}
+html.bridge .list-item:active {
+  background: var(--panel);
+}
+html.bridge .list-item.playing {
+  background: rgba(var(--accent-rgb), 0.14);
+  border-color: rgba(var(--accent-rgb), 0.32);
+}
+html.bridge .list-title {
+  font-size: 14.5px;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+}
+html.bridge .list-sub {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* ── 9. Настройки ── */
+html.bridge .set-card {
+  background: var(--glass-2);
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
+}
+html.bridge .set-head h3 {
+  font-size: 16px;
+  font-weight: 750;
+}
+html.bridge .set-row .label {
+  font-size: 14.5px;
+  font-weight: 650;
+}
+html.bridge .set-row .hint {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+html.bridge .settings-tabs {
+  background: var(--glass-2);
+}
+html.bridge .settings-tab {
+  color: var(--muted);
+}
+html.bridge .settings-tab.on {
+  background: var(--panel-3);
+  color: var(--text);
+  box-shadow: none;
+}
+html.bridge .settings-tab.on .material-symbols-outlined {
+  color: var(--accent);
+}
+
+/* ── 10. Кнопки ── */
+html.bridge .btn-ghost {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+html.bridge .btn-primary {
+  background: var(--panel-3);
+  box-shadow: none;
+}
+
+/* ── 11. Пустые состояния ── */
+html.bridge .empty {
+  padding: 48px 20px;
+}
+html.bridge .empty .material-symbols-outlined {
+  font-size: 46px;
+}
+html.bridge .empty h3 {
+  font-size: 16.5px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+html.bridge .empty p {
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+/* ── 12. Производительность: короткие появления, без тяжёлых блюров ── */
+html.bridge .reveal {
+  animation-duration: calc(0.22s * var(--anim-mult, 1));
+}
+/* скролл длинных списков: строки вне экрана не пересчитываются
+   и не рисуются (content-visibility) — заметно меньше фризов
+   на избранном/истории в сотни треков; высота помнится, скролл не прыгает */
+html.bridge .list > .list-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 74px;
+}
+html.bridge .stagger > * {
+  animation-duration: calc(0.24s * var(--anim-mult, 1));
+}
+html.bridge .stagger > *:nth-child(n) {
+  animation-delay: calc(0.02s * var(--anim-mult, 1));
+}
+html.bridge .view-enter {
+  animation-duration: calc(0.22s * var(--anim-mult, 1));
+}
+
+/* ── 13. Шапка страницы: заголовок и кнопки-actions на одной строке,
+   но при нехватке места кнопки переносятся, а не наезжают ── */
+html.bridge .page-head {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  row-gap: 10px;
+}
+html.bridge .page-head > div:first-child {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+html.bridge .head-actions {
+  margin-left: auto;
+  flex: none;
+}
+
+/* ── 14. Плеер: управление по центру карточки, текст песни — справа ── */
+html.bridge .player .pl-center {
+  width: 100%;
+}
+html.bridge .player .pl-right {
+  position: absolute;
+  right: 12px;
+  bottom: 14px; /* ровно в ряду управления, не поверх названия */
+  transform: none;
+}
+html.bridge .player .pl-right .icon-btn {
+  width: 40px;
+  height: 40px;
+  color: var(--muted);
+}
+
+/* ── 15. Вид — колонка, чтобы микс занимал всё свободное место ──
+   Без этого под карточкой остаётся пустая полоса, а экран выглядит
+   незаконченным. */
+html.bridge .view {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+html.bridge .mix-hero {
+  flex: 1 0 auto;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   ДИЗАЙН-СИСТЕМА ТЕЛЕФОНА · v3 — плотный, «приложений» вид
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ── Герой-микс: карточка с декором и текстом снизу ── */
+html.bridge .mix-hero {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  justify-content: stretch;
+  min-height: 340px;
+  margin-bottom: 22px;
+  border-radius: 26px;
+  border: 1px solid rgba(var(--accent-rgb), 0.28);
+  background: var(--panel);
+  box-shadow: 0 28px 64px -28px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+html.bridge .hero-content {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  /* контент по центру карточки: сверху волна, снизу не остаётся
+     пустой полосы — экран выглядит собраннее */
+  justify-content: center;
+  gap: 16px;
+  padding: 26px 24px;
+  text-align: left;
+}
+html.bridge .mix-text b {
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  background: #fff;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+html.bridge .mix-text div {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+  margin-top: 6px;
+}
+html.bridge .mix-play {
+  align-self: flex-start;
+  min-height: 56px;
+  padding: 0 30px 0 22px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 750;
+  gap: 10px;
+  box-shadow: none;
+}
+html.bridge .mix-play .material-symbols-outlined {
+  font-size: 26px;
+}
+
+/* ── Плеер: обложка слева (1/3), текст справа (2/3), без кнопок ── */
+html.bridge .player {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  margin: 0 8px 6px;
+  padding: 9px 12px 10px;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 18px;
+  /* плеер на 75% прозрачный — под ним виден контент */
+  background: rgba(10, 10, 16, 0.25);
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+}
+html.bridge .player::before {
+  display: none;
+}
+/* прогресс — затемняющий фон плеера: слева направо идёт
+   участок чуть темнее, чем сам полупрозрачный бар */
+html.bridge .pl-progress {
+  position: absolute;
+  display: block;
+  inset: 0;
+  left: 0;
+  right: auto;
+  bottom: auto;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: transparent;
+  overflow: hidden;
+  pointer-events: none;
+}
+html.bridge .pl-progress span {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 0;
+  background: rgba(0, 0, 0, 0.5);
+}
+/* бар: слева обложка (1/3), справа текст (2/3), без кнопок — весь бар тап */
+html.bridge .pl-center,
+html.bridge .pl-right {
+  display: none;
+}
+html.bridge .pl-left {
+  position: relative;
+  z-index: 1;
+  flex-direction: row;
+  gap: 11px;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+}
+html.bridge .pl-left #pl-fav {
+  display: none;
+}
+html.bridge .pl-left .pl-art-wrap {
+  display: block;
+  flex: none;
+  width: 33%;
+  max-width: 74px;
+  aspect-ratio: 1;
+}
+html.bridge .pl-art {
+  width: 100%;
+  height: 100%;
+  border-radius: 11px;
+}
+html.bridge .pl-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+}
+html.bridge .pl-title {
+  font-size: 14.5px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  text-align: left;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
+}
+html.bridge .pl-sub {
+  font-size: 12px;
+  color: var(--muted);
+  justify-content: flex-start;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
+}
+html.bridge #pl-sub {
+  text-align: left;
+  margin: 0;
+}
+
+/* ── Нижние вкладки: крупные иконки, подпись одной строкой с обрезкой,
+   активный пункт — светлая акцентная пилюля ── */
+html.bridge .sidebar {
+  padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
+}
+html.bridge .nav-item {
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 2px 8px;
+  border-radius: 15px;
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  min-width: 0;
+}
+html.bridge .nav-item .material-symbols-outlined {
+  font-size: 24px;
+}
+html.bridge .nav-item > span:last-child {
+  max-width: 100%;
+  /* подпись не обрезается «Музыка с у…» — переносим на две строки */
+  white-space: normal;
+  overflow: hidden;
+  text-overflow: clip;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-clamp: 2;
+  text-align: center;
+}
+html.bridge .nav-item.active {
+  background: rgba(var(--accent-rgb), 0.16);
+  color: var(--text);
+}
+html.bridge .nav-item.active .material-symbols-outlined {
+  color: var(--accent);
+  font-variation-settings: 'FILL' 1;
+}
+
+/* ── 16. Окно трека: квадратное превью, управление вплотную ── */
+html.bridge .np-art {
+  flex: none;
+  width: min(76vw, 330px);
+  max-height: 44vh;
+  aspect-ratio: 1;
+  margin: 14px auto;
+}
+html.bridge .np-seek {
+  margin-bottom: 14px;
+}
+/* ряды кнопок заполняют всю ширину: каждая кнопка — плашка с фоном
+   ровно по своему размеру, без пустых промежутков между иконками */
+html.bridge .np-controls {
+  gap: 7px;
+}
+html.bridge .np-controls .icon-btn {
+  flex: 1 1 0;
+  width: auto;
+  height: 52px;
+  border-radius: 15px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+}
+html.bridge .np-controls .np-play {
+  flex: 1.7 1 0;
+  height: 58px;
+  border-radius: 17px;
+  background: var(--panel-3);
+}
+html.bridge .np-tools {
+  gap: 7px;
+  margin-top: 4px;
+  padding-top: 0;
+  border-top: none;
+}
+html.bridge .np-tools .icon-btn {
+  flex: 1 1 0;
+  width: auto;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+}
+html.bridge .np-times {
+  color: var(--muted);
+}
+/* воздух делится поровну: сверху под шапкой и снизу под управлением —
+   блок трека оказывается по центру, без пустой полосы */
+html.bridge .np-art {
+  margin-top: auto;
+}
+html.bridge .np-controls {
+  margin-top: 0;
+  margin-bottom: auto;
+  padding-bottom: 0;
+}
+
+/* ═══════════ v4: вход «Музыка с устройства» на главной ═══════════
+   На телефоне внизу остаются те же 4 вкладки — пункт живёт на главной. */
+html.bridge .local-entry {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  margin: 16px 0 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--bg-2);
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition: transform var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out);
+}
+html.bridge .local-entry:active {
+  transform: scale(0.985);
+}
+html.bridge .local-entry > .material-symbols-outlined:first-child {
+  font-size: 26px;
+  color: var(--accent);
+}
+html.bridge .local-entry-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+html.bridge .local-entry-text b {
+  font-size: 15px;
+  font-weight: 700;
+}
+html.bridge .local-entry-text i {
+  font-style: normal;
+  font-size: 12.5px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html.bridge .local-entry-chev {
+  color: var(--muted);
+  font-size: 22px;
+}

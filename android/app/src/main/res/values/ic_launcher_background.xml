@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- тёмный фон вместо белого: белые углы больше не видны -->
+    <color name="ic_launcher_background">#0C0C1B</color>
+</resources>
