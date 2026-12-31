@@ -112,3 +112,7 @@ CDP_PORT=9340 node /tmp/cdp.mjs shot /tmp/duopi.png
 
 MIT
 
+## Указывайте пожалуйста этот репозиторий, когда делаете свою версию.
+
+## ТГК разработчика: https://t.me/duopi_music
+
